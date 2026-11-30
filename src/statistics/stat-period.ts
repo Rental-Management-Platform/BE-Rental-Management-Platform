@@ -1,8 +1,9 @@
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-code';
 import {
+	addDays,
 	APP_TIME_ZONE,
-	APP_UTC_OFFSET_MS,
+	localDateOf,
 	startOfDay,
 	startOfNextDay,
 	toSqlTimestamp,
@@ -37,13 +38,6 @@ export interface ResolvedStatPeriod {
 	readonly dates: readonly string[];
 }
 
-/** Ngày lịch giờ Việt Nam của một thời điểm. UTC+7 cố định (không đổi giờ mùa hè) nên cộng độ lệch rồi đọc ngày UTC. */
-export function localDateOf(instant: Date): string {
-	return new Date(instant.getTime() + APP_UTC_OFFSET_MS)
-		.toISOString()
-		.slice(0, 10);
-}
-
 /**
  * Hai cận thời điểm của các truy vấn theo ngày giờ Việt Nam, phủ cả hai kỳ `[previousFrom, to]`: `start` là 00:00:00.000
  * của `previousFrom` (gồm), `end` là 00:00:00.000 của ngày sau `to` (không gồm, so chặt `<`). Là chuỗi ISO có `Z` vì
@@ -72,11 +66,6 @@ export function toCurrentRangeBounds(
 		start: toSqlTimestamp(startOfDay(period.from)),
 		end: toSqlTimestamp(startOfNextDay(period.to)),
 	};
-}
-
-/** Ngày cách `date` đúng `days` ngày lịch (âm là lùi), qua nửa đêm giờ Việt Nam; lịch tự xử lý tháng và năm nhuận. */
-export function addDays(date: string, days: number): string {
-	return localDateOf(new Date(startOfDay(date).getTime() + days * DAY_MS));
 }
 
 /** Số ngày lịch từ `from` đến `to` tính cả hai đầu; âm hay 0 khi `to` trước `from`. */

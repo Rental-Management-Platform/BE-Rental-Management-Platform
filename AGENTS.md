@@ -7,7 +7,7 @@ API backend cho nền tảng cho thuê trọ: chủ trọ đăng tin, người t
 - **Language / Runtime**: TypeScript 5 (`strict`), Node 24, npm
 - **Framework**: NestJS 11 trên Express, REST, tiền tố `/api/v1`
 - **Database**: PostgreSQL 18, Prisma 7 với `@prisma/adapter-pg` (client sinh ra ở `src/generated/prisma`, git bỏ qua; chưa nâng lên Prisma 8)
-- **Key dependencies**: `@nestjs/jwt` cộng Passport JWT, argon2id (`@node-rs/argon2`), `@nestjs/throttler` (bộ nhớ trong), class-validator, nodemailer, multer, Jest 30 (file `*.spec.ts` nằm cạnh code)
+- **Key dependencies**: `@nestjs/jwt` cộng Passport JWT, argon2id (`@node-rs/argon2`), `@nestjs/throttler` (bộ nhớ trong), class-validator, nodemailer, multer, `exceljs` (file Excel doanh thu, chỉ `src/orders/revenue-workbook.ts` được import), Jest 30 (file `*.spec.ts` nằm cạnh code)
 - **Docker (từ 2026-11-21)**: `Dockerfile`, `compose.yaml` (db, migrate, api, demo-seed theo profile), mẫu nginx và sao lưu ở `deploy/`, hướng dẫn ở `docs/deployment/`; `/health` có ping DB và helmet đã có
 - **Spec 0001 quyết định nhưng chưa có trong code**: CI (hàng 23), `nestjs-pino`, Swagger, Testcontainers
 
@@ -53,6 +53,7 @@ Nằm ở `docs/specs/`, mỗi spec là một thư mục `NNNN-title/` (`index.m
 - [supabase-postgres-best-practices](.agents/skills/supabase-postgres-best-practices/): `supabase/agent-skills`, schema, index, migration và truy vấn Postgres
 - [docker-compose-patterns](.agents/skills/docker-compose-patterns/): `docker/skills`, Compose cho hàng 23 (đóng gói)
 - [multi-stage-dockerfile](.agents/skills/multi-stage-dockerfile/): `github/awesome-copilot`, Dockerfile nhiều tầng cho hàng 23
+- Declined: `exceljs` (bạn từ chối tìm Agent Skill và MCP server cho nó ngày 2026-11-30)
 
 ## Context files
 
@@ -65,6 +66,7 @@ Nằm ở `docs/specs/`, mỗi spec là một thư mục `NNNN-title/` (`index.m
 - [src/chat/AGENTS.md](src/chat/AGENTS.md): chat giữa người tìm trọ và chủ trọ
 - [src/reviews/AGENTS.md](src/reviews/AGENTS.md): đánh giá chủ trọ
 - [src/listing-reviews/AGENTS.md](src/listing-reviews/AGENTS.md): đánh giá từng phòng
+- [src/listing-reports/AGENTS.md](src/listing-reports/AGENTS.md): báo cáo tin có nội dung không phù hợp, admin xem và đóng
 - [src/statistics/AGENTS.md](src/statistics/AGENTS.md): thống kê của chủ trọ và tổng quan của admin
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

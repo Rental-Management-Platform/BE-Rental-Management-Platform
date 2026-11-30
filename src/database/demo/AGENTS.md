@@ -10,7 +10,7 @@ Bộ dữ liệu demo cho FE. Chạy bằng `npm run seed:demo` (build rồi ch�
 - `demo-daily-views.ts`: chia `view_count` của mỗi tin demo ra từng ngày giờ Việt Nam (spec 0016), làm tròn theo phần dư lớn nhất nên tổng các ngày đúng bằng `view_count`. Số liệu này là thứ `GET /me/statistics` và `GET /statistics/overview` (`src/statistics/`) đọc ra.
 
 ## Quy ước và ràng buộc
-- Mọi tài khoản demo có email đuôi `@demo.example.com` (`DEMO_EMAIL_DOMAIN`). `--reset` chỉ xóa đúng các tài khoản đó, cùng các dòng của người thật trỏ vào dữ liệu demo (lưu tin, theo dõi, cuộc trò chuyện kèm tin nhắn, đánh giá chủ trọ, đánh giá phòng, cùng nhật ký ẩn của các đánh giá đó).
+- Mọi tài khoản demo có email đuôi `@demo.example.com` (`DEMO_EMAIL_DOMAIN`). `--reset` chỉ xóa đúng các tài khoản đó, cùng các dòng của người thật trỏ vào dữ liệu demo (lưu tin, theo dõi, cuộc trò chuyện kèm tin nhắn, đánh giá chủ trọ, đánh giá phòng, báo cáo tin, cùng nhật ký ẩn của các đánh giá và nhật ký đóng của các báo cáo đó).
 - Mật khẩu chung của mọi tài khoản demo lấy từ `DEMO_SEED_PASSWORD` trong `.env` (xem `.env.example`), không đặt trong code.
 - Bảng mới có khóa ngoại `RESTRICT` tới `users`, `properties` hay `listings` thì phải thêm bước xóa vào `deleteDemoData` (trong `seed-demo.ts`, trước khi xóa dòng cha). Nếu quên, `--reset` hỏng vì khóa ngoại; đã gặp với `conversations_listing_id_fk` và `listing_reviews_listing_id_fk`. `listing_daily_views` cũng xóa theo tin (không theo dòng do seed tạo), nên các dòng do lượt xem thật của API ghi vào tin demo đi theo.
 - Phần dựng mới thêm vào **cuối** `buildDemoRows` (sau vòng `DEMO_CHATS`): cả hàm dùng chung một bộ số ngẫu nhiên có hạt giống, nên chèn giữa chừng sẽ đổi lượt xem, ngày lưu và cuộc trò chuyện đã có.

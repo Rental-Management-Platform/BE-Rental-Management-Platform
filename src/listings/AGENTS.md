@@ -17,7 +17,7 @@ Tin phòng của chủ trọ: đăng, sửa, ẩn, hiện, xóa mềm, ảnh, đ
 
 ## Conventions
 
-- Luật hiển thị chỉ viết một lần ở `publicListingCondition`: tin `visible`, chưa xóa mềm, nhà trọ chưa xóa mềm, chủ trọ `active`, và hạng của tin nhỏ hơn hạn mức hiệu lực. Hạng là số tin `visible` đăng sớm hơn của cùng chủ trọ. Hạn mức hiệu lực là kỳ gói đang chạy, không thì dùng thử còn hạn, không thì 0. `landlords`, `favorites`, `chat`, `listing-reviews`, `statistics` dùng lại các hàm này, đừng chép điều kiện sang chỗ khác.
+- Luật hiển thị chỉ viết một lần ở `publicListingCondition`: tin `visible`, chưa xóa mềm, nhà trọ chưa xóa mềm, chủ trọ `active`, và hạng của tin nhỏ hơn hạn mức hiệu lực. Hạng là số tin `visible` đăng sớm hơn của cùng chủ trọ. Hạn mức hiệu lực là kỳ gói đang chạy, không thì dùng thử còn hạn, không thì 0. `landlords`, `favorites`, `chat`, `listing-reviews`, `listing-reports`, `statistics` dùng lại các hàm này, đừng chép điều kiện sang chỗ khác.
 - Đọc công khai đi hai bước vì Prisma không diễn đạt được phép xếp hạng: hai câu SQL thô chạy song song lấy `id` của trang và `total`, rồi Prisma lấy dữ liệu theo `id` và xếp lại đúng thứ tự.
 - `now` đi vào SQL dưới dạng chuỗi ISO có `Z`, không phải `Date` (tham số `Date` của Prisma bị hiểu theo múi giờ của phiên và lệch).
 - Chỉ `create` và `show` có cửa hạn mức: trong một giao dịch, khóa dòng `users` trước, rồi dòng nhà trọ, kiểm hạn mức rồi ghi. Thứ tự khóa của dự án là `users`, `properties`, `listings`. `hide`, `update`, `remove` không bị hạn mức chặn.

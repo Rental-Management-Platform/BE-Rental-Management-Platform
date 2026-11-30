@@ -1,9 +1,8 @@
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-code';
+import { addDays } from '../common/time/app-time-zone';
 import {
-	addDays,
 	DEFAULT_STAT_DAYS,
-	localDateOf,
 	MAX_STAT_DAYS,
 	resolveStatPeriod,
 	toCurrentRangeBounds,
@@ -22,44 +21,6 @@ function failure(run: () => unknown): AppException {
 	}
 	throw new Error('Đáng lẽ phải ném AppException.');
 }
-
-describe('localDateOf (spec 0017 AC-13)', () => {
-	it('ngày giờ Việt Nam, đúng ở đúng mili giây ranh giới', () => {
-		expect(localDateOf(new Date('2026-10-31T16:59:59.999Z'))).toBe(
-			'2026-10-31',
-		);
-		expect(localDateOf(new Date('2026-10-31T17:00:00.000Z'))).toBe(
-			'2026-11-01',
-		);
-	});
-
-	it('qua ranh năm và tháng 2 năm nhuận', () => {
-		expect(localDateOf(new Date('2026-12-31T17:00:00.000Z'))).toBe(
-			'2027-01-01',
-		);
-		expect(localDateOf(new Date('2024-02-28T17:00:00.000Z'))).toBe(
-			'2024-02-29',
-		);
-		expect(localDateOf(new Date('2024-02-29T17:00:00.000Z'))).toBe(
-			'2024-03-01',
-		);
-	});
-});
-
-describe('addDays', () => {
-	it.each([
-		['2026-11-16', 0, '2026-11-16'],
-		['2026-11-16', -29, '2026-10-18'],
-		['2026-11-16', 1, '2026-11-17'],
-		['2026-03-01', -1, '2026-02-28'],
-		['2024-03-01', -1, '2024-02-29'],
-		['2026-12-31', 1, '2027-01-01'],
-		['2027-01-01', -1, '2026-12-31'],
-		['2026-10-31', 1, '2026-11-01'],
-	])('%s cộng %d ra %s', (date, days, expected) => {
-		expect(addDays(date, days)).toBe(expected);
-	});
-});
 
 describe('resolveStatPeriod: mặc định (spec 0017 AC-2)', () => {
 	it('không gửi gì: 30 ngày kết thúc hôm nay giờ Việt Nam, kỳ trước 30 ngày liền sát trước', () => {

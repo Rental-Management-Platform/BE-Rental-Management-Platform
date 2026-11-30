@@ -10,16 +10,19 @@ import { AllExceptionsFilter } from '../common/errors/all-exceptions.filter';
 import { createValidationPipe } from '../common/errors/create-validation-pipe';
 import { requestIdMiddleware } from '../common/errors/request-id.middleware';
 import { RATE_LIMIT_GROUP_KEY } from '../common/rate-limit/rate-limited.decorator';
+import { PlansRepository } from '../plans/plans.repository';
 import { AdminOrdersController } from './admin-orders.controller';
 import { AdminOrdersService } from './admin-orders.service';
 import { OrdersController } from './orders.controller';
 import { OrdersModule } from './orders.module';
+import { OrdersRepository } from './orders.repository';
 import { OrdersService } from './orders.service';
+import { unzipXlsx } from './xlsx.fixtures';
 
 const ORDER_ID = '0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8d03';
 
-describe.each(['listAll', 'revenue'])(
-	'AdminOrdersController.%s: khai báo route (spec 0010 AC-9, AC-10)',
+describe.each(['listAll', 'revenue', 'revenueExport'])(
+	'AdminOrdersController.%s: khai báo route (spec 0010 AC-9, AC-10, spec 0020 AC-10)',
 	(name) => {
 		const handler = Reflect.get(
 			AdminOrdersController.prototype,
@@ -216,6 +219,302 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 			expect(calls[0][0].groupBy).toBe('month');
 			expect(calls[0][0].from).toBeUndefined();
 			expect(calls[0][0].to).toBeUndefined();
+		} finally {
+			await app.close();
+		}
+	});
+});
+
+describe('GET /orders/revenue/export: gọi thật qua HTTP (spec 0020 AC-1, AC-2, AC-11)', () => {
+	/** 14:05 ngày 30/11/2026 giờ Việt Nam. Chỉ `Date` bị giả; bộ hẹn giờ thật để HTTP chạy bình thường. */
+	const FAKE_NOW = new Date('2026-11-30T07:05:00.000Z');
+	const REAL_TIMERS = [
+		'hrtime',
+		'nextTick',
+		'performance',
+		'queueMicrotask',
+		'requestAnimationFrame',
+		'cancelAnimationFrame',
+		'requestIdleCallback',
+		'cancelIdleCallback',
+		'setImmediate',
+		'clearImmediate',
+		'setInterval',
+		'clearInterval',
+		'setTimeout',
+		'clearTimeout',
+	] as const;
+	const declared = Reflect.getMetadata(
+		'controllers',
+		OrdersModule,
+	) as unknown[];
+
+	beforeEach(() => {
+		jest.useFakeTimers({ now: FAKE_NOW, doNotFake: [...REAL_TIMERS] });
+	});
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	interface Harness {
+		app: INestApplication<App>;
+		findRevenue: jest.Mock;
+		findAllActive: jest.Mock;
+		getOwn: jest.Mock;
+	}
+
+	/** Service THẬT và hàm dựng file THẬT; chỉ hai repository là giả. */
+	async function boot(): Promise<Harness> {
+		const findRevenue = jest.fn(() =>
+			Promise.resolve({
+				byPlan: [
+					{
+						planId: 'p1',
+						planName: 'Cơ bản',
+						paidCount: 10,
+						paidAmount: 990_000,
+					},
+				],
+				series: [],
+			}),
+		);
+		const findAllActive = jest.fn(() =>
+			Promise.resolve([
+				{ id: 'p1', name: 'Cơ bản' },
+				{ id: 'p2', name: 'Nâng cao' },
+			]),
+		);
+		const getOwn = jest.fn(() => Promise.resolve({ id: ORDER_ID }));
+		const service = new AdminOrdersService(
+			{ findRevenue } as unknown as OrdersRepository,
+			{ findAllActive } as unknown as PlansRepository,
+		);
+		const moduleRef = await Test.createTestingModule({
+			controllers: declared as never[],
+			providers: [
+				{ provide: AdminOrdersService, useValue: service },
+				{ provide: OrdersService, useValue: { getOwn } },
+			],
+		}).compile();
+		const app = moduleRef.createNestApplication<INestApplication<App>>();
+		app.use(requestIdMiddleware);
+		app.useGlobalFilters(new AllExceptionsFilter());
+		app.useGlobalPipes(createValidationPipe());
+		await app.init();
+		return { app, findRevenue, findAllActive, getOwn };
+	}
+
+	function download(app: INestApplication<App>, path: string) {
+		return request(app.getHttpServer())
+			.get(path)
+			.buffer(true)
+			.parse((res, callback) => {
+				const chunks: Buffer[] = [];
+				res.on('data', (chunk: Buffer) => chunks.push(chunk));
+				res.on('end', () => callback(null, Buffer.concat(chunks)));
+			});
+	}
+
+	it('200 với thân là file zip mở được, đủ header, và không bị GET /orders/:id bắt nhầm', async () => {
+		const { app, findRevenue, findAllActive, getOwn } = await boot();
+		try {
+			const res = await download(app, '/orders/revenue/export?days=7');
+			expect(res.status).toBe(200);
+			expect(res.headers['content-type']).toBe(
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			);
+			expect(res.headers['content-disposition']).toBe(
+				'attachment; filename="doanh-thu-7-ngay-2026-11-30.xlsx"',
+			);
+			expect(res.headers['cache-control']).toBe('private, no-store');
+			const body = res.body as Buffer;
+			expect(Buffer.isBuffer(body)).toBe(true);
+			expect(res.headers['content-length']).toBe(String(body.length));
+
+			const parts = unzipXlsx(body);
+			expect([...parts.keys()]).toEqual(
+				expect.arrayContaining([
+					'[Content_Types].xml',
+					'xl/workbook.xml',
+					'xl/worksheets/sheet1.xml',
+					'xl/sharedStrings.xml',
+				]),
+			);
+			expect(parts.get('xl/workbook.xml')).toContain('name="Doanh thu"');
+			const strings = parts.get('xl/sharedStrings.xml')!;
+			expect(strings).toContain('Kỳ: 24/11/2026 đến 30/11/2026 (7 ngày');
+			expect(strings).toContain('Xuất lúc: 30/11/2026 14:05');
+			expect(strings).toContain('>Cơ bản<');
+			expect(strings).toContain('>Nâng cao<');
+
+			expect(findRevenue).toHaveBeenCalledTimes(1);
+			expect(findAllActive).toHaveBeenCalledTimes(1);
+			expect(findRevenue).toHaveBeenCalledWith(
+				{
+					from: new Date('2026-11-23T17:00:00.000Z'),
+					before: new Date('2026-11-30T17:00:00.000Z'),
+				},
+				'month',
+			);
+			expect(getOwn).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it.each([
+		['', '30', '2026-11-01'],
+		['?days=7', '7', '2026-11-24'],
+		['?days=30', '30', '2026-11-01'],
+		['?days=90', '90', '2026-09-02'],
+		['?days=365', '365', '2025-12-01'],
+	])(
+		'%j: kỳ %s ngày, tên file theo hôm nay giờ Việt Nam (mặc định 30 ngày khi không gửi days)',
+		async (queryString, days, from) => {
+			const { app, findRevenue } = await boot();
+			try {
+				const res = await download(
+					app,
+					`/orders/revenue/export${queryString}`,
+				);
+				expect(res.status).toBe(200);
+				expect(res.headers['content-disposition']).toBe(
+					`attachment; filename="doanh-thu-${days}-ngay-2026-11-30.xlsx"`,
+				);
+				const calls = findRevenue.mock.calls as unknown as [
+					{ from: Date; before: Date },
+				][];
+				// 00:00 giờ Việt Nam của `from` là 17:00Z của ngày trước, tính tay bằng cách trừ bảy giờ.
+				expect(calls[0][0].from.toISOString()).toBe(
+					new Date(
+						Date.parse(`${from}T00:00:00.000Z`) - 7 * 3_600_000,
+					).toISOString(),
+				);
+				expect(calls[0][0].before.toISOString()).toBe(
+					'2026-11-30T17:00:00.000Z',
+				);
+			} finally {
+				await app.close();
+			}
+		},
+	);
+
+	it.each([
+		['days=14', ['days']],
+		['days=0', ['days']],
+		['days=-7', ['days']],
+		['days=7.5', ['days']],
+		['days=abc', ['days']],
+		['days=', ['days']],
+		['days=030', ['days']],
+		['days=3e1', ['days']],
+		['days=0x1E', ['days']],
+		['days=%2030', ['days']],
+		['days=7&days=30', ['days']],
+		['from=2026-11-01', ['from']],
+		['to=2026-11-30', ['to']],
+		['groupBy=day', ['groupBy']],
+		['days=14&from=2026-11-01', ['days', 'from']],
+	])(
+		'%s: 400 VALIDATION_FAILED kèm tên trường, thân JSON, không mang header của file, không đọc dữ liệu',
+		async (queryString, fields) => {
+			const { app, findRevenue, findAllActive } = await boot();
+			try {
+				const res = await request(app.getHttpServer()).get(
+					`/orders/revenue/export?${queryString}`,
+				);
+				expect(res.status).toBe(400);
+				expect(res.headers['content-type']).toMatch(
+					/^application\/json/,
+				);
+				expect(res.headers['content-disposition']).toBeUndefined();
+				expect(res.headers['cache-control']).toBe('private, no-store');
+				const body = res.body as {
+					code?: string;
+					errors?: { field: string }[];
+				};
+				expect(body.code).toBe('VALIDATION_FAILED');
+				expect(
+					[
+						...new Set(
+							(body.errors ?? []).map((item) => item.field),
+						),
+					].sort(),
+				).toEqual(fields);
+				expect(findRevenue).not.toHaveBeenCalled();
+				expect(findAllActive).not.toHaveBeenCalled();
+			} finally {
+				await app.close();
+			}
+		},
+	);
+
+	it('lỗi khi đọc dữ liệu là 500 JSON, không mang header của file, và không gửi nửa file', async () => {
+		const failing = new AdminOrdersService(
+			{
+				findRevenue: jest.fn(() =>
+					Promise.reject(new Error('db down')),
+				),
+			} as unknown as OrdersRepository,
+			{
+				findAllActive: jest.fn(() => Promise.resolve([])),
+			} as unknown as PlansRepository,
+		);
+		const moduleRef = await Test.createTestingModule({
+			controllers: declared as never[],
+			providers: [
+				{ provide: AdminOrdersService, useValue: failing },
+				{ provide: OrdersService, useValue: { getOwn: jest.fn() } },
+			],
+		}).compile();
+		const app = moduleRef.createNestApplication<INestApplication<App>>();
+		app.use(requestIdMiddleware);
+		app.useGlobalFilters(new AllExceptionsFilter());
+		app.useGlobalPipes(createValidationPipe());
+		await app.init();
+		try {
+			const res = await request(app.getHttpServer()).get(
+				'/orders/revenue/export?days=30',
+			);
+			expect(res.status).toBe(500);
+			expect(res.headers['content-type']).toMatch(/^application\/json/);
+			expect(res.headers['content-disposition']).toBeUndefined();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('now lấy một lần ở controller và truyền nguyên cho Service', async () => {
+		const buffer = Buffer.from('PK-test');
+		const revenueExport = jest.fn(() =>
+			Promise.resolve({
+				buffer,
+				fileName: 'doanh-thu-30-ngay-2026-11-30.xlsx',
+			}),
+		);
+		const moduleRef = await Test.createTestingModule({
+			controllers: declared as never[],
+			providers: [
+				{ provide: AdminOrdersService, useValue: { revenueExport } },
+				{ provide: OrdersService, useValue: { getOwn: jest.fn() } },
+			],
+		}).compile();
+		const app = moduleRef.createNestApplication<INestApplication<App>>();
+		app.use(requestIdMiddleware);
+		app.useGlobalFilters(new AllExceptionsFilter());
+		app.useGlobalPipes(createValidationPipe());
+		await app.init();
+		try {
+			const res = await download(app, '/orders/revenue/export');
+			expect(res.status).toBe(200);
+			expect(res.headers['content-length']).toBe(String(buffer.length));
+			expect(revenueExport).toHaveBeenCalledTimes(1);
+			const calls = revenueExport.mock.calls as unknown as [
+				{ days: string },
+				Date,
+			][];
+			expect(calls[0][0].days).toBe('30');
+			expect(calls[0][1].toISOString()).toBe(FAKE_NOW.toISOString());
 		} finally {
 			await app.close();
 		}

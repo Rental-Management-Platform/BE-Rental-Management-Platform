@@ -85,6 +85,7 @@ Mỗi tài khoản chỉ thuộc **một** loại, chọn lúc đăng ký và **
 | Tin đang hiện trên hồ sơ chủ trọ: danh sách có phân trang, mỗi phần tử như tin ở danh sách tìm trọ, kể cả `isFavorite` (`GET /landlords/:id/listings`) | Có (mới, 2026-10-21, mục 6.36) |
 | Admin xem đơn mua gói của mọi chủ trọ: lọc theo trạng thái, chủ trọ, gói, ngày tạo, kèm số đơn và tổng tiền đã trả của đúng tập lọc (`GET /orders/all`) | Có (mới, 2026-10-21, mục 6.37) |
 | Admin xem thống kê doanh thu theo ngày trả: tổng, theo gói, theo ngày hoặc tháng giờ Việt Nam (`GET /orders/revenue`) | Có (mới, 2026-10-21, mục 6.38) |
+| Admin tải file Excel doanh thu theo gói của 7, 30, 90 hoặc 365 ngày gần nhất, kèm dòng tổng, số liệu khớp màn hình doanh thu (`GET /orders/revenue/export`) | Có (mới, 2026-11-30, mục 6.45) |
 | Chat giữa người tìm trọ và chủ trọ: mở cuộc trò chuyện từ một tin, gửi tin, đọc tin theo con trỏ `seq`, chi tiết, hộp thư, đếm tin chưa đọc và đánh dấu đã đọc (`POST /listings/:id/conversations`, `POST` và `GET /conversations/:id/messages`, `GET /conversations/:id`, `GET /me/conversations`, `GET /me/conversations/unread-count`, `POST /conversations/:id/read`). Hỏi lại bằng REST, chưa có kênh đẩy | Có (mới, 2026-11-05, mục 6.39) |
 | Đánh giá chủ trọ: người tìm trọ đã được chủ trọ trả lời trong chat viết, sửa, xóa một đánh giá (số sao 1 đến 5, nhận xét tùy chọn); danh sách đánh giá công khai; điểm trung bình và số đánh giá trên hồ sơ chủ trọ; admin tìm, ẩn và gỡ ẩn đánh giá kèm lý do (`GET /landlords/:id/reviews`, `GET`, `POST`, `PATCH`, `DELETE /landlords/:id/review`, `GET /moderation/reviews`, `POST /moderation/reviews/:id/hide` và `/unhide`) | Có (mới, 2026-11-07, mục 6.40) |
 | Đánh giá từng phòng: người tìm trọ đã được chủ trọ trả lời về chính tin đó viết, sửa, xóa một đánh giá phòng (số sao 1 đến 5, nhận xét tùy chọn); danh sách đánh giá của tin; điểm trung bình và số đánh giá của phòng trên chi tiết tin (`GET /listings/:id/reviews`, `GET`, `POST`, `PATCH`, `DELETE /listings/:id/review`, hai trường `reviewCount` và `ratingAverage` ở `GET /listings/:slugCode`). Admin tìm, ẩn và gỡ ẩn đánh giá phòng kèm lý do (`GET /moderation/listing-reviews`, `POST /moderation/listing-reviews/:id/hide` và `/unhide`) | Có (mới, 2026-11-09, mục 6.41) |
@@ -164,7 +165,7 @@ Sau `seed`, database mới chỉ có admin và danh mục. Để có người, n
 | Chi tiết tin | Mỗi tin có 1 đến 5 ảnh, mô tả nhiều đoạn (tiện ích, chi phí hàng tháng, vị trí), phí và tiện ích của nhà trọ, tọa độ. Khách thấy `landlord.phone` là `null`, người đã đăng nhập thấy số (ví dụ Khoa là `0901234501`) |
 | Hồ sơ chủ trọ | Khoa: 6 người theo dõi, 16 tin, hơn 500 lượt xem cộng dồn. Lan (bị khóa): 404. Điểm đánh giá (số đánh giá hiện): Khoa 4,5 (8), Nhung 4,3 (7), Bảo 3,3 (4), Phát 4,7 (3), Huy 4,5 (2), Tâm 5,0 (1), Mai và Hà chưa có |
 | Admin: người dùng | `GET /users` có 20 dòng (19 demo cộng admin), 2 dòng bị khóa kèm `lockedReason` |
-| Admin: đơn và doanh thu | `GET /orders/all` có 20 đơn (16 `paid`, 2 `pending`, 2 `cancelled`); `GET /orders/revenue` tổng 3.084.000 đ, đủ ba gói trong `byPlan`, nhiều tháng trong `series` |
+| Admin: đơn và doanh thu | `GET /orders/all` có 20 đơn (16 `paid`, 2 `pending`, 2 `cancelled`); `GET /orders/revenue` tổng 3.084.000 đ, đủ ba gói trong `byPlan`, nhiều tháng trong `series`; `GET /orders/revenue/export?days=365` ra file ba dòng gói với dòng tổng 16 lượt và 3.084.000 đ (đơn demo dựng theo ngày chạy seed, nên kỳ ngắn như `days=7` chỉ có vài đơn và các gói còn lại hiện `0` và `0`) |
 | Admin: kiểm duyệt | `GET /moderation/listings` có 53 tin, trong đó đúng 1 tin `hidden_by_admin` |
 | Admin: kiểm duyệt đánh giá | `GET /moderation/reviews` có 30 đánh giá, trong đó đúng 1 `hidden_by_admin` kèm `hiddenReason`; lọc `landlordId` của Khoa ra 9 dòng (8 hiện công khai, 1 của người viết bị khóa) |
 | Chi tiết tin: điểm phòng | 16 đánh giá phòng trên 6 tin. Phòng 18m² của Khoa (tiêu đề `Phòng trọ 18m² mới xây, wifi tốc độ cao`) có **6 dòng nhưng `reviewCount` 4 và `ratingAverage` 4,3** (năm sao 5, 4, 4, 4 là 4,25 làm tròn nửa lên; một dòng bị admin ẩn, một của Sơn đang bị khóa); studio Võ Văn Ngân của Khoa 3 đánh giá (4,7); studio Pasteur của Nhung **đúng 1 đánh giá** (5); phòng gần sân bay của Nhung 3 đánh giá (đúng 3, JSON là `3`); phòng gần Aeon Mall của Bảo 2 đánh giá (4,5); `Phòng tầng 2 đã cho thuê, tạm ẩn tin` (tin đang bị chủ trọ ẩn) còn 1 đánh giá nhưng chi tiết tin 404; mọi tin khác **chưa có đánh giá** (`reviewCount` 0, `ratingAverage` `null`). Có đánh giá chỉ có sao, nhận xét nhiều dòng và đánh giá đã sửa (`updatedAt` khác `createdAt`) |
@@ -481,7 +482,7 @@ Sáu luật cố định đáng nhớ:
 | `favorite` | read, create, delete | có | | có (mục 6.33) |
 | `follow` | create, delete | có | | có (mục 6.32): `create` cho `POST`, `delete` cho `DELETE`. Admin giữ cả hai nhưng vẫn bị 403 |
 | `plan` | read, create, update, delete | | tất cả | có (mục 6.26) |
-| `order` | create, read, cancel, report | có | `report` | `create`, `read`, `cancel` (mục 6.27); `report` (mục 6.37 và 6.38) |
+| `order` | create, read, cancel, report | có | `report` | `create`, `read`, `cancel` (mục 6.27); `report` (mục 6.37, 6.38 và 6.45) |
 | `subscription` | read | có | | có (mục 6.25, `GET /me/membership`) |
 | `conversation` | read, create, update | có | | cả ba có API (mục 6.39): `read` cho các API đọc và đếm chưa đọc, `create` cho mở cuộc trò chuyện, `update` cho đánh dấu đã đọc. Admin giữ cả ba nhưng vẫn bị 403 |
 | `message` | create | có | | có (mục 6.39). Admin giữ nhưng vẫn bị 403 |
@@ -1922,6 +1923,7 @@ Cần nhớ:
 - Không có giới hạn tần suất riêng và chưa có nhật ký ghi ai đã xem.
 - Đo ở khoảng 50 nghìn đơn giả lập: toàn bộ thời gian gom theo tháng khoảng 47 mili giây, gom theo ngày khoảng 53 mili giây, một khoảng ngày khoảng 31 mili giây (trung vị, đo bằng đồng hồ phía gọi). Không có chỉ mục riêng cho ngày trả; chấp nhận ở bản demo.
 - **Chưa có** doanh thu theo từng chủ trọ, đếm đơn chờ và đơn hủy, so sánh với kỳ trước, xuất CSV, múi giờ chọn được (đã hoãn).
+- **Muốn mang số này ra một file Excel** thì dùng `GET /orders/revenue/export` (mục 6.45): file doanh thu theo gói của 7, 30, 90 hoặc 365 ngày gần nhất, số liệu lấy từ đúng câu truy vấn của API này.
 
 ### 6.39 Chat giữa người tìm trọ và chủ trọ
 
@@ -2862,6 +2864,110 @@ Hai admin đóng cùng một báo cáo cùng lúc (một `resolve`, một `dismi
 7. **Tin đã ẩn không còn ảnh ở `/media/public`** (cùng luật hiển thị công khai), nên sau khi admin ẩn tin, màn hình báo cáo không xem lại được ảnh của tin đó; chỉ còn tiêu đề và mô tả.
 8. **Token cũ**: sau khi triển khai, người dùng và admin phải refresh token mới có khóa `report:*`, trước đó nhận 403.
 
+### 6.45 Xuất Excel doanh thu (admin)
+
+`GET /orders/revenue/export?days=N` · quyền `order:report`
+
+Tải về một file Excel (`.xlsx`) doanh thu theo gói của `N` ngày gần nhất, kết thúc hôm nay. Số trong file lấy từ **đúng câu truy vấn của màn hình doanh thu** (mục 6.38), nên khớp màn hình. Cùng quyền, cùng cách đọc lại admin mỗi lần gọi và cùng các lỗi xác thực với 6.37 và 6.38. API chỉ đọc.
+
+> **Tiền trong file là tiền của thanh toán thử** (6.27). File tự ghi điều đó ở ô `A2` để file đi xa khỏi ứng dụng vẫn không bị hiểu nhầm. Khi có thanh toán thật, dòng đó sẽ bỏ.
+
+Query, một tham số tùy chọn:
+
+| Tham số | Kiểu | Mặc định | Luật |
+|---|---|---|---|
+| `days` | chuỗi | `30` | Đúng một trong bốn chuỗi `7`, `30`, `90`, `365`, đúng từng ký tự. `14`, `0`, `-7`, `7.5`, `abc`, rỗng, `030`, `3e1`, `0x1E`, ` 30` (có dấu cách) và gửi hai lần (`days=7&days=30`) đều là 400. Tham số lạ (`from`, `to`, `groupBy`) cũng là 400 |
+
+FE nên dùng một ô chọn bốn giá trị thay vì cho gõ tự do.
+
+**Kỳ của file.** `N` ngày lịch **giờ Việt Nam** tính cả hai đầu, kết thúc **hôm nay** (cả ngày hôm nay, dù mới qua một phần). Ví dụ gọi ngày 30/11/2026 với `days=7` thì kỳ là 24/11 đến 30/11. Đơn được tính khi là đơn `paid` có **ngày trả** (`paidAt`) trong kỳ, cùng luật ngày với mục 6.38: ngày đổi đúng lúc 00:00 giờ Việt Nam (17:00 UTC), và kết quả không phụ thuộc múi giờ của máy hay của trình duyệt.
+
+**200 OK**: thân là các byte của file, **không phải JSON**. Header:
+
+| Header | Giá trị |
+|---|---|
+| `Content-Type` | `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` |
+| `Content-Disposition` | `attachment; filename="doanh-thu-30-ngay-2026-11-30.xlsx"` (chỉ ký tự ASCII; số ngày và ngày cuối của kỳ) |
+| `Content-Length` | Đúng số byte của file |
+| `Cache-Control` | `private, no-store` |
+
+**Cách tải ở FE.** Gọi bằng `fetch` kèm access token, **kiểm `response.ok` trước**, rồi đọc `blob`. Không mở thẳng đường dẫn bằng thẻ `<a href>` hay `window.open` vì trình duyệt không gắn được header `Authorization`.
+
+```ts
+type RevenueExportDays = 7 | 30 | 90 | 365;
+
+async function downloadRevenueExcel(accessToken: string, days: RevenueExportDays) {
+  const res = await fetch(`${API_BASE}/orders/revenue/export?days=${days}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    // Lỗi luôn là JSON chuẩn của mục 3, không bao giờ là file.
+    throw await res.json(); // { status, code, message, errors?, requestId }
+  }
+  const blob = await res.blob();
+  // FE tự đặt tên file: Content-Disposition không đọc được qua CORS (xem "Cần nhớ").
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()); // 2026-11-30
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `doanh-thu-${days}-ngay-${today}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+```
+
+**Nội dung file.** Một workbook, một sheet tên `Doanh thu`, nhãn tiếng Việt, các ô luôn ở đúng chỗ, không có ô gộp:
+
+| Ô | Nội dung |
+|---|---|
+| `A1` | `Doanh thu theo gói` |
+| `A2` | `Số liệu từ thanh toán thử, chưa phải tiền thật` |
+| `A3` | `Kỳ: dd/MM/yyyy đến dd/MM/yyyy (N ngày, giờ Việt Nam)`, ví dụ `Kỳ: 24/11/2026 đến 30/11/2026 (7 ngày, giờ Việt Nam)` |
+| `A4` | `Xuất lúc: dd/MM/yyyy HH:mm (giờ Việt Nam)` |
+| `A5` và `C5` | `Số đơn đã thanh toán trong kỳ` và số đó |
+| dòng 6 | Trống |
+| dòng 7 | Tiêu đề cột `Gói`, `Trạng thái`, `Số lượt mua`, `Doanh thu (đồng)` ở các cột A đến D |
+| từ dòng 8 | Mỗi gói một dòng |
+| dòng ngay sau dòng gói cuối | `Tổng doanh thu` ở cột A, tổng lượt mua ở cột C, tổng doanh thu ở cột D |
+
+Ví dụ với ba gói đang bán trong kỳ 7 ngày (dòng tổng nằm ở dòng `8 + K`, `K` là số dòng gói):
+
+| Gói | Trạng thái | Số lượt mua | Doanh thu (đồng) |
+|---|---|---|---|
+| Nâng cao | Đang bán | 20 | 3.980.000 |
+| Cơ bản | Đang bán | 10 | 990.000 |
+| Chuyên nghiệp | Đang bán | 0 | 0 |
+| **Tổng doanh thu** | | **30** | **4.970.000** |
+
+Các luật của dòng gói:
+- **Mỗi gói đang bán có một dòng**, kể cả khi không bán được lượt nào (`0` và `0`). **Gói đã tắt chỉ có dòng khi** có ít nhất một đơn `paid` của nó trong kỳ; cột `Trạng thái` là `Đang bán` hoặc `Đã tắt`.
+- Tên là **tên hiện tại** của gói. Số lượt mua đếm và doanh thu cộng **giá đã chốt trên từng đơn** (như `byPlan` ở 6.38), nên admin sửa giá hay tên gói về sau không làm số cũ đổi.
+- Các dòng xếp doanh thu giảm dần, rồi tên tăng dần theo thứ tự ký tự (không theo bảng chữ cái tiếng Việt), nên gói không bán được nằm cuối.
+- **Định dạng hiển thị** (từ 2026-11-30): mọi chữ trong file dùng font **Times New Roman cỡ 13** (tiêu đề `A1` cũng cỡ 13, chữ đậm). Bảng, từ dòng tiêu đề cột (dòng 7) đến dòng tổng, có **khung đen mảnh quanh từng ô**, đủ bốn cột kể cả ô `B` trống của dòng tổng. Khối đầu (dòng 1 đến 5) không có khung. Dòng tiêu đề cột đậm, nền xanh nhạt, hai cột số căn phải; dòng tổng đậm. Đây chỉ là kiểu hiển thị: không đổi ô nào, không đổi giá trị nào.
+- `C5`, cột `Số lượt mua` và cột `Doanh thu (đồng)` là **ô số thật** (số nguyên, định dạng hiển thị `#,##0`), không phải chữ. Dấu ngăn nghìn hiện theo máy người mở file. File **không có công thức**: các tổng là số đã tính ở server. Tên gói bắt đầu bằng `=`, `+`, `-` hay `@` (ví dụ `=1+1`) vẫn hiện nguyên văn.
+- Kỳ không có đơn nào vẫn là một file hợp lệ: `C5` bằng 0, mỗi gói đang bán một dòng `0` và `0`, dòng tổng bằng 0. Không có gói đang bán nào và không có đơn nào thì file chỉ có phần đầu, dòng tiêu đề và dòng tổng bằng 0.
+- File **chỉ có số tổng hợp**: không có email, tên, số điện thoại hay id nào, không có mã đơn. Thuộc tính tài liệu (người tạo, người sửa) là chữ cố định `Rental Management Platform`, không phải danh tính của admin.
+
+**Đối chiếu với màn hình.** Ô `A3` ghi hai ngày của kỳ. Gọi `GET /orders/revenue?from=<ngày đầu>&to=<ngày cuối>` (mục 6.38) với đúng hai ngày đó thì `paidCount` bằng ô `C5` và `paidAmount` bằng ô tổng doanh thu. Ba con số tổng của file (`C5`, tổng lượt mua ở dòng tổng, tổng các dòng gói) luôn bằng nhau, kể cả khi có người bấm thanh toán đúng lúc gọi. Tổng vượt 2,1 tỷ đồng vẫn đúng.
+
+**Lỗi**:
+
+| Lỗi | Khi nào |
+|---|---|
+| 400 `VALIDATION_FAILED` | `days` sai (bảng trên) hoặc có tham số lạ. Thân là **JSON** như mọi lỗi khác, `errors[].field` nêu trường sai (`days`, hay tên tham số lạ), và **không mang** `Content-Type` hay `Content-Disposition` của file |
+| 401 `TOKEN_MISSING`, `TOKEN_INVALID`, `TOKEN_EXPIRED` | Chưa đăng nhập, token sai hoặc hết hạn. Admin đã bị xóa mềm nhận 401 `TOKEN_INVALID` dù token còn hạn |
+| 403 `PERMISSION_DENIED` | Không phải admin. Quyền được kiểm **trước** tham số, nên người không phải admin gửi `days` sai vẫn nhận 403. Chủ trọ mang token cấp trước 2026-10-21 (có `order:manage`) cũng bị 403 |
+| 403 `ACCOUNT_LOCKED` | Admin vừa bị khóa (đọc lại admin trong database mỗi lần gọi) |
+
+Cần nhớ:
+- **Đặt tên file ở FE.** `Content-Disposition` **không đọc được** khi FE gọi từ một nguồn khác với backend, vì cấu hình CORS chưa liệt kê nó trong `exposedHeaders`. Tên ở header chỉ là gợi ý cho công cụ khác như `curl`; trình duyệt thì FE tự đặt tên theo mẫu `doanh-thu-<days>-ngay-<ngày hôm nay giờ Việt Nam>.xlsx` như ví dụ trên.
+- **Kỳ gồm cả hôm nay**, nên hai lần tải trong cùng một ngày có thể ra hai số khác nhau. Ô `A4` ghi file được chụp lúc nào.
+- **Lỗi là JSON, không phải file.** Luôn kiểm `response.ok` trước khi coi thân là file; nếu không, người dùng sẽ lưu một file `.xlsx` hỏng chứa chữ JSON.
+- File nhỏ (vài kilobyte, mỗi gói một dòng) và được dựng hết trong bộ nhớ rồi mới gửi, nên không bao giờ nhận được nửa file.
+- Đo ở khoảng 50 nghìn đơn giả lập: kỳ 365 ngày mất khoảng 220 mili giây (trung vị, lần gọi đầu khoảng 170), kỳ 30 ngày khoảng 43, kỳ 7 ngày khoảng 27 (đo bằng đồng hồ phía gọi). File 365 ngày với 14 dòng gói nặng khoảng 7,4 kilobyte. Bảng đơn chưa có chỉ mục riêng cho ngày trả; chấp nhận ở bản demo.
+- Không có giới hạn tần suất riêng và chưa có nhật ký ghi ai đã tải.
+- **Chưa có** xuất CSV, sheet doanh thu theo từng ngày, chọn `from` và `to` tự do cho file, doanh thu theo từng chủ trọ hay so với kỳ trước, xuất danh sách đơn (đã hoãn).
+
 ## 7. Luồng màn hình gợi ý
 
 ### Đăng ký
@@ -2983,7 +3089,7 @@ Hai ô: mật khẩu hiện tại, mật khẩu mới. Gọi `POST /auth/change-
 - **Kiểm duyệt tin**: bảng lấy từ `GET /moderation/listings` (phân trang) với ô tìm kiếm `q`, bộ lọc `status` và `landlordId` (mục 6.29). Mỗi dòng hiện ảnh bìa, tiêu đề, tên chủ trọ, `fullAddress`, `viewCount` và nhãn trạng thái. Tin `visible` hoặc `hidden_by_owner` có nút "Ẩn"; tin `hidden_by_admin` có nút "Gỡ ẩn" và hiện `moderationReason`. Cả hai nút mở hộp nhập **lý do bắt buộc** (1 đến 500 ký tự) trước khi gửi. Sau khi gọi, thay dòng bằng Mục kiểm duyệt trả về; gặp 409 `LISTING_STATE_INVALID` thì tải lại dòng (có thể chủ trọ hoặc admin khác vừa đổi). Nhắc admin: gỡ ẩn **không** tự hiện tin, chủ trọ phải bấm "Hiện". Chưa có màn hình lịch sử kiểm duyệt (mục 9).
 - **Danh mục phường, xã và tiện ích**: hai bảng nhỏ lấy từ `GET /wards` và `GET /amenities`, mỗi bảng có nút thêm, đổi tên và xóa (mục 6.30). Ô mã phường đúng 5 chữ số, mã tỉnh đúng 2 chữ số, khóa tiện ích chữ thường, số, gạch dưới; **không có ô quận huyện**. Mã và khóa chỉ nhập lúc tạo, sau đó chỉ cho đổi tên. Tạo gặp 409 `CATALOG_CODE_TAKEN` thì báo ở ô mã; xóa gặp 409 `CATALOG_IN_USE` thì báo "đang có nhà trọ dùng, không xóa được" (gợi ý đổi tên thay vì xóa).
 - **Đơn mua gói của mọi chủ trọ**: bảng lấy từ `GET /orders/all` (phân trang, mục 6.37) với bộ lọc trạng thái (`status`), chủ trọ (`landlordId`, chọn từ danh sách người dùng ở 6.34), gói (`planId`, chọn từ `GET /plans/all`) và hai ô ngày `from`, `to` (ngày tạo đơn, giờ Việt Nam). Mỗi dòng hiện mã đơn (`code`), tên gói, giá đã chốt, trạng thái, ngày tạo, ngày trả, kỳ gói, cùng tên và email chủ trọ (`name` có thể `null`: hiện email). Đặt hai ô lấy từ `summary` phía trên bảng: "Số đơn đã trả" và "Tổng tiền đã trả" của **đúng bộ lọc đang chọn** (không phải của riêng trang đang xem), kèm nhãn "thanh toán thử". Đổi bộ lọc thì về trang 1. Gặp 403 `ACCOUNT_LOCKED` hay 401 thì đưa về trang đăng nhập.
-- **Doanh thu**: một trang nhỏ lấy từ `GET /orders/revenue` (mục 6.38) với hai ô ngày `from`, `to` (ngày **trả**, giờ Việt Nam) và công tắc "Theo ngày" hay "Theo tháng" (`groupBy`). Đặt ba phần: ô tổng (`paidAmount`, `paidCount`) kèm nhãn "thanh toán thử"; bảng hoặc biểu đồ cột "theo gói" từ `byPlan`; biểu đồ "theo thời gian" từ `series`. `series` thưa, nên điền ngày hay tháng không có đơn bằng 0 trước khi vẽ. Số ở đây có thể khác ô tổng của màn hình đơn (6.37) vì hai API lọc theo hai loại ngày khác nhau (ngày trả và ngày tạo); ghi chú ngay trên màn hình. Đổi khoảng ngày hay cách gom thì gọi lại API.
+- **Doanh thu**: một trang nhỏ lấy từ `GET /orders/revenue` (mục 6.38) với hai ô ngày `from`, `to` (ngày **trả**, giờ Việt Nam) và công tắc "Theo ngày" hay "Theo tháng" (`groupBy`). Đặt ba phần: ô tổng (`paidAmount`, `paidCount`) kèm nhãn "thanh toán thử"; bảng hoặc biểu đồ cột "theo gói" từ `byPlan`; biểu đồ "theo thời gian" từ `series`. `series` thưa, nên điền ngày hay tháng không có đơn bằng 0 trước khi vẽ. Số ở đây có thể khác ô tổng của màn hình đơn (6.37) vì hai API lọc theo hai loại ngày khác nhau (ngày trả và ngày tạo); ghi chú ngay trên màn hình. Đổi khoảng ngày hay cách gom thì gọi lại API. Đặt thêm một nút **"Tải Excel"** với ô chọn bốn kỳ (7, 30, 90, 365 ngày gần nhất) gọi `GET /orders/revenue/export` (mục 6.45): nút này không dùng hai ô ngày `from`, `to` ở trên vì file luôn là N ngày kết thúc hôm nay.
 - **Kiểm duyệt đánh giá**: bảng lấy từ `GET /moderation/reviews` (phân trang) với bộ lọc `status`, `landlordId`, `authorId` (mục 6.40). Mỗi dòng hiện số sao, nhận xét, tên người viết và chủ trọ (bấm vào dẫn tới người dùng ở 6.34 theo `author.id` và `landlord.id`), ngày viết và nhãn trạng thái. Dòng `visible` có nút "Ẩn"; dòng `hidden_by_admin` có nút "Gỡ ẩn" và hiện `hiddenReason`. Cả hai nút mở hộp nhập **lý do bắt buộc** (1 đến 500 ký tự) trước khi gửi. Sau khi gọi, thay dòng bằng phần tử trả về; gặp 409 `REVIEW_STATE_INVALID` thì tải lại dòng; gặp 404 `REVIEW_NOT_FOUND` thì bỏ dòng (người viết vừa xóa). Nhắc admin: gỡ ẩn đưa đánh giá thẳng về `visible`, không có bước nào của người viết. Chưa có tìm theo chữ trong nhận xét và chưa có màn hình lịch sử kiểm duyệt (mục 9).
 - **Kiểm duyệt đánh giá phòng**: cùng khuôn với màn hình ngay trên nhưng là **một bảng riêng** (hoặc một tab riêng) lấy từ `GET /moderation/listing-reviews` (phân trang) với bộ lọc `status`, `listingId`, `authorId` (mục 6.41); **không có bộ lọc `landlordId`** (tham số lạ là 400). Mỗi dòng hiện số sao, nhận xét, tên người viết (bấm vào dẫn tới người dùng ở 6.34 theo `author.id`), **tiêu đề tin** (`listing.title`, bấm vào mở chi tiết công khai bằng `listing.code`: tin đang ẩn thì chi tiết 404, nên báo "tin không còn hiện công khai"), ngày viết và nhãn trạng thái. Dòng `visible` có nút "Ẩn"; dòng `hidden_by_admin` có nút "Gỡ ẩn" và hiện `hiddenReason`. Cả hai nút mở hộp nhập **lý do bắt buộc** (1 đến 500 ký tự) trước khi gửi. Sau khi gọi, thay dòng bằng phần tử trả về; gặp 409 `LISTING_REVIEW_STATE_INVALID` thì tải lại dòng; gặp 404 `LISTING_REVIEW_NOT_FOUND` thì bỏ dòng (người viết vừa xóa). Đừng dùng chung khóa truy vấn hay chung bảng với đánh giá chủ trọ: `id` của hai loại khác bảng, gọi nhầm route là 404.
 - **Báo cáo tin**: bảng lấy từ `GET /moderation/listing-reports` (phân trang, mục 6.44), mặc định đặt bộ lọc `status=open` (việc cần xử lý), thêm bộ lọc `reason`, `listingId`, `reporterId`. Mỗi dòng hiện lý do (nhãn do FE đặt), ghi chú (escape), người báo (`reporter.name` hoặc email), **tiêu đề tin** kèm nhãn `listing.status` và nhãn "đã xóa" khi `listing.isDeleted`, `openReportCount` ("N báo cáo đang chờ" của cùng tin, bấm vào lọc theo `listingId`), ngày báo. Bấm vào dòng mở chi tiết (`GET /moderation/listing-reports/:id`, có `listing.description`). Có hai nút **"Đóng: đã xử lý"** (`resolve`) và **"Đóng: bác bỏ"** (`dismiss`), cả hai mở hộp nhập **ghi chú bắt buộc** (1 đến 500 ký tự). Với tin chưa ẩn, đặt thêm nút **"Ẩn tin"** (gọi `POST /moderation/listings/:id/hide` với `listing.id`, mục 6.29) cạnh các nút đóng: ẩn tin và đóng báo cáo là hai lần gọi riêng, không cái nào kéo theo cái kia. Sau khi đóng, thay dòng bằng phần tử trả về (đã có `resolution`); gặp 409 `LISTING_REPORT_STATE_INVALID` thì tải lại dòng (admin khác vừa đóng). Dòng đã đóng hiện `resolution.reason`, `resolution.resolvedBy.name` và `resolution.resolvedAt`, không còn nút đóng. API kiểm lại admin mỗi lần ghi: gặp 403 `ACCOUNT_LOCKED` hay 401 thì đưa về trang đăng nhập.
@@ -3149,6 +3255,7 @@ Mẹo khi demo:
 - **Báo cáo tin** (từ 2026-11-30, 6.44). Người đã đăng nhập có `report:create` (mặc định cả người tìm trọ lẫn chủ trọ; không phải admin) báo một tin **đang hiện công khai** bằng một trong năm lý do chọn sẵn, ghi chú tùy chọn 1 đến 500 ký tự (bắt buộc khi lý do là `other`). Chủ trọ không báo được tin của chính mình. Mỗi người tối đa **một báo cáo `open` cho mỗi tin**, DB chặn cả khi gửi đồng thời; admin đóng rồi thì báo lại được. Tối đa 10 lần gửi mỗi giờ mỗi người. Admin xem, lọc và đóng báo cáo bằng `resolve` hay `dismiss` kèm lý do bắt buộc, mỗi lần đóng ghi đúng một dòng nhật ký kiểm duyệt (loại đích `listing_report`). **Báo cáo không bao giờ đổi tin**: không tự ẩn tin, không tự đóng khi tin bị ẩn; ngược lại ẩn tin cũng không đóng báo cáo. Báo cáo là dữ liệu bền: tin bị ẩn, xóa mềm, chủ trọ hay người báo bị khóa đều không làm mất hay đổi trạng thái báo cáo; báo cáo của người báo bị khóa vẫn được admin thấy và đếm. Người báo vô danh với chủ trọ; chỉ admin thấy người báo và email của họ. Mọi nội dung là chữ thô: FE phải escape.
 - **Đơn của mọi chủ trọ (admin)** (từ 2026-10-21, 6.37). Chỉ admin xem được (`order:report`); chủ trọ chỉ thấy đơn của mình (6.27). `summary.paidAmount` là tổng giá đã chốt của các đơn `paid` trong đúng tập lọc, tính lúc đọc nên luôn bằng phép cộng tay các dòng. Đó là tiền của thanh toán thử, chưa phải tiền thật.
 - **Thống kê doanh thu (admin)** (từ 2026-10-21, 6.38). Chỉ tính đơn `paid`, theo giá đã chốt trên đơn và theo **ngày trả**. Một ngày hay một tháng ở mọi nơi trong API là ngày hay tháng theo giờ Việt Nam. Ba tổng của phản hồi (ngoài cùng, `byPlan`, `series`) luôn bằng nhau. Là tiền của thanh toán thử.
+- **File Excel doanh thu (admin)** (từ 2026-11-30, 6.45). Cùng nguồn số với thống kê doanh thu ngay trên: file chỉ là cách mang đúng các số đó ra ngoài, nên số trong file bằng số trên màn hình của cùng hai ngày. Kỳ là N ngày (7, 30, 90, 365) kết thúc hôm nay giờ Việt Nam; mỗi gói đang bán một dòng kể cả khi chưa bán được lượt nào; file không có dữ liệu cá nhân và tự ghi rõ đó là thanh toán thử.
 - **Thống kê của chủ trọ** (từ 2026-11-16, 6.42; đủ chín khối từ 2026-11-18). Một "ngày" là ngày lịch giờ Việt Nam. Số theo kỳ (lượt xem, lưu mới, theo dõi mới, đánh giá mới, cuộc mới mở, cuộc đã trả lời, tiền và số đơn đã trả trong khoảng) có `previous` và `changePercent`, và `changePercent` là `null` khi kỳ trước bằng 0. Tỉ lệ trả lời (`chat.replyRate`) đổi theo **điểm** phần trăm (`changePoints`). Số của trạng thái hiện tại (tin theo trạng thái, hạn mức, tổng lượt xem, lưu và theo dõi hiện có, điểm đánh giá, chưa đọc, tiền mọi thời) là số thường, không có kỳ trước. `hiddenByQuota` gộp hai nguyên nhân (vượt hạn mức, hết dùng thử và hết gói): đọc `membership.state` để nói đúng lý do. Chỉ chủ trọ xem được, admin cũng bị 403.
 - **Khóa tài khoản**: tài khoản bị khóa không đăng nhập, không refresh được và mọi phiên bị hủy lúc khóa. Đăng nhập sai mật khẩu vẫn báo `INVALID_CREDENTIALS` (không lộ tài khoản có bị khóa hay không); chỉ khi đúng mật khẩu mới báo `ACCOUNT_LOCKED`. Admin không tự khóa mình được.
 - **Đổi hoặc đặt lại mật khẩu** hủy phiên: đặt lại hủy **tất cả**; đổi (khi đang đăng nhập) hủy tất cả **trừ phiên đang dùng**.
@@ -3167,7 +3274,8 @@ Mẹo khi demo:
 - Người xấu có thể cố ý gọi đăng nhập dồn bằng email của người khác để **khóa đăng nhập email đó trong 15 phút** (đánh đổi của việc giới hạn theo email). Tương tự, người ta có thể gọi dồn quên mật khẩu bằng email đó để chặn việc xin liên kết mới trong 1 giờ. Liên kết đặt lại đã gửi trước đó vẫn dùng được.
 - **Danh sách người dùng của admin** (6.34) tìm tên phải gõ đúng dấu (`nguyen` không ra `Nguyễn`); chưa có chi tiết một tài khoản, `sort`, đếm theo loại hay trạng thái, và chưa có nhật ký ghi ai đã xem danh sách. API không có giới hạn tần suất riêng.
 - **Danh sách đơn của admin** (6.37) lọc theo ngày tạo đơn; chưa có tìm theo mã đơn hay email chủ trọ, `sort`, xuất file; không có giới hạn tần suất riêng và chưa có nhật ký ghi ai đã xem. Mọi tổng tiền là tiền của thanh toán thử. Không có chỉ mục riêng cho ngày tạo đơn: đo thật ở khoảng 50 nghìn đơn giả lập thì trang đầu mất khoảng 30 mili giây và trang sâu khoảng 56 mili giây (trung vị). Chấp nhận ở bản demo.
-- **Thống kê doanh thu của admin** (6.38) chỉ có hai cách gom (ngày, tháng) và một khoảng ngày trả; chưa có doanh thu theo từng chủ trọ, đếm đơn chờ hay đơn hủy, so sánh với kỳ trước, xuất file, múi giờ chọn được. Chuỗi `series` thưa nên FE tự điền ô trống. Mọi con số là tiền của thanh toán thử. Không có chỉ mục riêng cho ngày trả: đo thật ở khoảng 50 nghìn đơn giả lập thì toàn bộ thời gian mất khoảng 47 đến 53 mili giây (trung vị). Chấp nhận ở bản demo.
+- **Thống kê doanh thu của admin** (6.38) chỉ có hai cách gom (ngày, tháng) và một khoảng ngày trả; chưa có doanh thu theo từng chủ trọ, đếm đơn chờ hay đơn hủy, so sánh với kỳ trước, xuất CSV, múi giờ chọn được (file Excel theo gói có ở mục 6.45). Chuỗi `series` thưa nên FE tự điền ô trống. Mọi con số là tiền của thanh toán thử. Không có chỉ mục riêng cho ngày trả: đo thật ở khoảng 50 nghìn đơn giả lập thì toàn bộ thời gian mất khoảng 47 đến 53 mili giây (trung vị). Chấp nhận ở bản demo.
+- **File Excel doanh thu của admin** (6.45) chỉ có bốn kỳ chọn sẵn (7, 30, 90, 365 ngày kết thúc hôm nay), một sheet doanh thu theo gói; chưa có xuất CSV, sheet theo từng ngày, chọn `from` và `to` tự do, doanh thu theo chủ trọ hay so với kỳ trước. Server không đặt được tên file cho trình duyệt (FE tự đặt, vì `Content-Disposition` không đọc được qua CORS). Mọi con số là tiền của thanh toán thử. File dựng hết trong bộ nhớ nên chỉ hợp với vài dòng gói, không hợp để xuất danh sách đơn. Đo thật ở khoảng 50 nghìn đơn giả lập thì kỳ 365 ngày mất khoảng 220 mili giây. Chấp nhận ở bản demo.
 - **Hồ sơ cá nhân** (6.35) chỉ sửa tên và số điện thoại; chưa đổi email, ảnh đại diện, xóa tài khoản. Số điện thoại không được xác thực bằng mã, và đổi số giải phóng số cũ cho người khác đăng ký. Hai người đăng bài đặt cùng một số cùng lúc: chỉ một người được lưu, người kia thường nhận 409 nhưng hiếm khi nhận 500.
 - **Lượt xem tính trong bộ nhớ** của backend: khởi động lại thì mọi người xem được tính lại từ đầu (cộng dư vài lượt), và nếu sau này chạy nhiều bản backend thì mỗi bản tính riêng. Nhiều người không đăng nhập dùng chung một IP chỉ tính một lượt mỗi 30 phút.
 - **Số điện thoại với tài khoản vừa bị khóa**: access token còn hạn (tối đa 15 phút) vẫn được coi là đã đăng nhập ở trang chi tiết tin, nên tài khoản vừa bị khóa còn thấy số điện thoại đến khi token hết hạn. Mọi phiên của tài khoản đã bị hủy nên không refresh được.
@@ -3211,7 +3319,7 @@ Tính đến 2026-10-22 **không còn tính năng nào đã lên kế hoạch m�
 
 **Báo cáo tin xấu đã quay lại kế hoạch (2026-11-30)** và có ở mục 6.44 (gửi báo cáo, admin xem và đóng, người báo xem lại báo cáo của mình ở `GET /me/reports`).
 
-**Một ngoại lệ nhỏ (2026-10-21):** admin đã có hai API đọc để kiểm tra tiền của thanh toán thử: danh sách đơn của mọi chủ trọ (mục 6.37) và thống kê doanh thu theo gói, theo ngày hoặc tháng (mục 6.38). Đó chỉ là dữ liệu thô: **vẫn không có** dashboard dựng sẵn, biểu đồ, xuất file, báo cáo thu chi; FE tự vẽ nếu cần. (Thống kê cho chủ trọ đã quay lại kế hoạch ngày 2026-11-16 và có ở mục 6.42.)
+**Một ngoại lệ nhỏ (2026-10-21):** admin đã có hai API đọc để kiểm tra tiền của thanh toán thử: danh sách đơn của mọi chủ trọ (mục 6.37) và thống kê doanh thu theo gói, theo ngày hoặc tháng (mục 6.38). Đó chỉ là dữ liệu thô: **vẫn không có** dashboard dựng sẵn, biểu đồ, báo cáo thu chi; FE tự vẽ nếu cần. Từ 2026-11-30 admin còn tải được một file Excel doanh thu theo gói (mục 6.45); xuất CSV và xuất danh sách đơn vẫn chưa có. (Thống kê cho chủ trọ đã quay lại kế hoạch ngày 2026-11-16 và có ở mục 6.42.)
 
 **Về danh sách quyền ở mục 5:** từ 2026-10-12 danh mục quyền chỉ gồm các module của MVP (nay là 17, mục 5), khớp với các tính năng ở bảng trên. Các module thuộc phần đã bỏ đã được gỡ khỏi backend (xem nhật ký 2026-10-12).
 
@@ -3220,6 +3328,22 @@ Tính đến 2026-10-22 **không còn tính năng nào đã lên kế hoạch m�
 ## 11. Nhật ký thay đổi
 
 Mới nhất ở trên cùng. Mục nào **phá vỡ** cách FE đang gọi sẽ ghi rõ "ĐỔI KHÁC VỚI TRƯỚC".
+
+### 2026-11-30 · File Excel doanh thu: font Times New Roman cỡ 13 và khung đen quanh bảng (không đổi API)
+
+- **Chỉ đổi kiểu hiển thị của file** ở `GET /orders/revenue/export` (mục 6.45): mọi chữ là Times New Roman cỡ 13 (tiêu đề `A1` trước là cỡ 14, nay cũng 13 và đậm); bảng từ dòng tiêu đề cột đến dòng tổng có khung đen mảnh quanh từng ô, khối đầu không có khung.
+- **ĐỔI KHÁC VỚI TRƯỚC**: không đổi đường dẫn, tham số, header, mã lỗi, vị trí ô hay giá trị ô nào. FE không cần làm gì.
+- **Cần làm từ phía backend dev**: không có.
+
+### 2026-11-30 · Admin tải file Excel doanh thu theo gói (hàng 30, spec 0020, hai mốc)
+
+- **Một API mới** (mục 6.45): `GET /orders/revenue/export?days=N`, quyền `order:report` (chỉ admin giữ) và đọc lại admin mỗi lần gọi, như hai API admin của đơn (6.37, 6.38). `days` tùy chọn, là **chuỗi** `7`, `30`, `90` hoặc `365` (mặc định `30`); mọi giá trị khác và mọi tham số lạ là 400 `VALIDATION_FAILED`. Trả **200** với thân là file `.xlsx` (một sheet tên `Doanh thu`), kèm `Content-Type` xlsx, `Content-Disposition`, `Content-Length` đúng số byte và `Cache-Control: private, no-store`.
+- **Nội dung file**: số đơn đã trả trong kỳ, mỗi gói đang bán một dòng (kể cả `0` và `0`), gói đã tắt chỉ có dòng khi có đơn trong kỳ, rồi một dòng tổng. Số lấy từ **đúng câu truy vấn của `GET /orders/revenue`** nên khớp màn hình khi gọi màn hình bằng hai ngày ghi ở ô `A3`. Tiền là số thật định dạng `#,##0`, không công thức; file ghi rõ "thanh toán thử" ở ô `A2` và không có dữ liệu cá nhân nào.
+- **Kỳ** là `N` ngày lịch giờ Việt Nam kết thúc hôm nay (cả ngày hôm nay), tính theo **ngày trả** như 6.38.
+- **FE cần biết**: lỗi vẫn là JSON nên phải kiểm `response.ok` trước khi đọc `blob`; `Content-Disposition` không đọc được qua CORS (chưa có `exposedHeaders`) nên FE tự đặt tên file `doanh-thu-<days>-ngay-<ngày hôm nay>.xlsx`; kỳ gồm cả hôm nay nên hai lần tải trong ngày có thể khác số.
+- **ĐỔI KHÁC VỚI TRƯỚC**: không đổi API nào đang chạy, chỉ thêm. Không migration, không quyền mới và không mã lỗi mới (admin giữ sẵn `order:report`, nên không cần refresh token thêm).
+- **Cần làm từ phía backend dev**: chạy `npm install` (có thêm thư viện `exceljs`) và build lại image Docker nếu đang dùng. Không cần migration hay biến môi trường mới.
+- **Cần làm từ phía FE**: thêm nút "Tải Excel" cùng ô chọn bốn kỳ trên màn hình doanh thu của admin (mục "Doanh thu" ở phần màn hình admin).
 
 ### 2026-11-30 · Báo cáo tin: người báo xem lại báo cáo của mình (mốc 2 của báo cáo tin; báo cáo tin xong cả hai mốc)
 
@@ -3813,6 +3937,7 @@ Admin không bị giới hạn tần suất ở nhóm này.
 | `POST /moderation/listing-reviews/:id/unhide` | `review:moderate`, đọc lại DB | 200 | 6.41 |
 | `GET /orders/all` | `order:report`, đọc lại DB | 200 | 6.37 |
 | `GET /orders/revenue` | `order:report`, đọc lại DB | 200 | 6.38 |
+| `GET /orders/revenue/export` | `order:report`, đọc lại DB | 200 (thân là file `.xlsx`, không phải JSON) | 6.45 |
 | `GET /statistics/overview` | `statistic:report`, đọc lại DB | 200 | 6.43 |
 | `GET /moderation/listing-reports` | `report:moderate` | 200 | 6.44 |
 | `GET /moderation/listing-reports/:id` | `report:moderate` | 200 | 6.44 |
@@ -4233,6 +4358,7 @@ Dùng để dựng kiểm tra ở FE cho khớp backend, **nhằm báo lỗi s�
 | `GET /orders` `status` | `pending`, `paid`, `cancelled` |
 | `GET /orders/all` | `status`, `landlordId` (UUID), `planId` (UUID), `from` và `to` (`YYYY-MM-DD` có thật, năm 2000 đến 2100; `to` không trước `from`) |
 | `GET /orders/revenue` | `from`, `to` như trên; `groupBy` là `day` hoặc `month` (mặc định `month`); **không** nhận `page`, `pageSize`, `status` |
+| `GET /orders/revenue/export` | Chỉ nhận `days`, **chuỗi** đúng một trong `7`, `30`, `90`, `365` (mặc định `30`); `14`, `0`, `-7`, `7.5`, `abc`, rỗng, `030`, `3e1`, `0x1E`, ` 30`, gửi hai lần, và mọi tham số lạ (`from`, `to`, `groupBy`) là 400 |
 | `GET /landlords/:id/listings`, `GET /me/favorites` | Chỉ nhận `page`, `pageSize` |
 
 **Chat**

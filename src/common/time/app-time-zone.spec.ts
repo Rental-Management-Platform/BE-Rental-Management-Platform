@@ -1,6 +1,8 @@
 import {
+	addDays,
 	APP_TIME_ZONE,
 	APP_UTC_OFFSET_MS,
+	localDateOf,
 	startOfDay,
 	startOfNextDay,
 	toSqlTimestamp,
@@ -101,6 +103,58 @@ describe('startOfDay và startOfNextDay (spec 0010 AC-3)', () => {
 			expect(() => startOfNextDay(value)).toThrow(RangeError);
 		},
 	);
+});
+
+describe('localDateOf (spec 0017 AC-13, spec 0020 AC-3, AC-12)', () => {
+	it('ngày giờ Việt Nam, đúng ở đúng mili giây ranh giới', () => {
+		expect(localDateOf(new Date('2026-10-31T16:59:59.999Z'))).toBe(
+			'2026-10-31',
+		);
+		expect(localDateOf(new Date('2026-10-31T17:00:00.000Z'))).toBe(
+			'2026-11-01',
+		);
+	});
+
+	it('qua ranh năm và tháng 2 năm nhuận', () => {
+		expect(localDateOf(new Date('2026-12-31T17:00:00.000Z'))).toBe(
+			'2027-01-01',
+		);
+		expect(localDateOf(new Date('2024-02-28T17:00:00.000Z'))).toBe(
+			'2024-02-29',
+		);
+		expect(localDateOf(new Date('2024-02-29T17:00:00.000Z'))).toBe(
+			'2024-03-01',
+		);
+	});
+
+	it('khớp Intl của APP_TIME_ZONE ở mọi giờ trong ngày', () => {
+		for (const iso of [
+			'2026-11-30T00:00:00.000Z',
+			'2026-11-30T16:59:59.999Z',
+			'2026-11-30T17:00:00.000Z',
+			'2026-11-30T23:59:59.999Z',
+		]) {
+			const instant = new Date(iso);
+			expect(localDateOf(instant)).toBe(
+				new Date(wallClockMs(instant)).toISOString().slice(0, 10),
+			);
+		}
+	});
+});
+
+describe('addDays (spec 0020 AC-12)', () => {
+	it.each([
+		['2026-11-16', 0, '2026-11-16'],
+		['2026-11-16', -29, '2026-10-18'],
+		['2026-11-16', 1, '2026-11-17'],
+		['2026-03-01', -1, '2026-02-28'],
+		['2024-03-01', -1, '2024-02-29'],
+		['2026-12-31', 1, '2027-01-01'],
+		['2027-01-01', -1, '2026-12-31'],
+		['2026-10-31', 1, '2026-11-01'],
+	])('%s cộng %d ra %s', (date, days, expected) => {
+		expect(addDays(date, days)).toBe(expected);
+	});
 });
 
 describe('toSqlTimestamp', () => {

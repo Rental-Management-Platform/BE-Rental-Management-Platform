@@ -57,6 +57,17 @@ export class PlansRepository {
 		return this.findPage({ isActive: true }, skip, take);
 	}
 
+	/**
+	 * Mọi gói đang bán, không phân trang, theo thứ tự bảng giá. Số gói là số admin tự tạo (vài gói), nên đọc cả danh sách
+	 * một lần như file xuất doanh thu cần (spec 0020 AC-5).
+	 */
+	findAllActive(): Promise<Plan[]> {
+		return this.prisma.plan.findMany({
+			where: { isActive: true },
+			orderBy: PLAN_ORDER,
+		});
+	}
+
 	/** Mọi gói kể cả đã tắt, kèm tổng số. */
 	findAllPage(
 		skip: number,

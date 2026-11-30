@@ -14,14 +14,14 @@ Những thứ mọi module cùng dùng: danh mục quyền và các decorator kh
 | `errors/` | `ErrorCode` (mã cộng câu tiếng Việt), `AppException` (ném lỗi bằng `AppException(ErrorCode.X)`), bộ lọc lỗi toàn cục (body lỗi một dạng `{ status, code, message, errors?, requestId }`), `createValidationPipe`, `RejectInvalidUuidParam`, `requestIdMiddleware` |
 | `persistence/transaction-runner.ts` | `TransactionRunner`: giao dịch ReadCommitted, gặp P2034 thì thử lại tối đa 3 lần; Repository nhận `tx` rõ ràng |
 | `rate-limit/` | Bảng `RATE_LIMITS` theo nhóm, `@RateLimited(nhóm)`, `AppThrottlerGuard` |
-| `time/` | `APP_TIME_ZONE`, `startOfDay`, `startOfNextDay`, ngày lịch `YYYY-MM-DD` |
+| `time/` | `APP_TIME_ZONE`, `startOfDay`, `startOfNextDay`, `localDateOf`, `addDays`, ngày lịch `YYYY-MM-DD` |
 | `pagination/`, `text/`, `files/` | `{ items, total, page, pageSize }`, `escapeLike`, `toSearchKey`, `toSlug`, nhận multipart và nhận dạng ảnh |
 
 ## Conventions
 
 - Mọi route khai báo đúng một trong `@Public()`, `@RequirePermissions(...)`, `@AuthenticatedOnly()`; thiếu hoặc khai báo hai lần bị từ chối, và test duyệt route bắt lỗi này. `@OptionalAuth()` là `@Public()` cộng cờ nhận biết người đăng nhập, token sai thì coi như khách, không bao giờ 401.
 - `module:manage` bao hàm mọi hành động của module. Token gộp thành `manage` khi loại tài khoản có đủ mọi hành động. Module chỉ dành cho admin là module có `adminActions` liệt kê hết hành động. Loại khác `admin` không được cấp `*:manage` hay hành động chỉ admin (400 `PERMISSION_ADMIN_ONLY`).
-- Admin giữ `manage` mọi module trong code nên qua guard quyền của mọi route. Việc "admin không được làm điều này" (nhắn tin, đánh giá, theo dõi, lưu tin, mua gói) nằm ở Service, chạy sau pipe, nên id hay body sai vẫn là 400.
+- Admin giữ `manage` mọi module trong code nên qua guard quyền của mọi route. Việc "admin không được làm điều này" (nhắn tin, đánh giá, theo dõi, lưu tin, báo cáo tin, mua gói) nằm ở Service, chạy sau pipe, nên id hay body sai vẫn là 400.
 - `@FreshAuth()` đọc lại trạng thái và quyền từ database, nên tài khoản vừa bị khóa hay mất quyền bị từ chối ngay dù token còn hạn. Route không có nó chỉ thấy quyền mới ở lần refresh kế tiếp.
 - Giới hạn tần suất: mỗi route đếm riêng, không đếm theo nhóm. Bộ đếm là `ip`, `email` hoặc `user` tùy nhóm, nhóm không dùng bộ đếm nào thì bộ đó bị bỏ qua cho route.
 - Lỗi mới thì thêm mã vào `ErrorCode` kèm câu tiếng Việt; không dịch lỗi PostgreSQL ra cho FE.
