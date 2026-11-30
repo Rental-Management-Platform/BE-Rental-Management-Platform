@@ -13,12 +13,14 @@ import {
 	insertedReportRow,
 	moderationReportDetailRow,
 	moderationReportRow,
+	myReportRow,
 	resolutionOf,
 } from './listing-reports.fixtures';
 import {
 	toModerationListingReport,
 	toModerationListingReportDetail,
 	toMyListingReport,
+	toMyListingReportItem,
 } from './listing-reports.mapper';
 import type { ModerationReportContext } from './listing-reports.mapper';
 
@@ -27,6 +29,98 @@ const OPEN_CONTEXT: ModerationReportContext = {
 	moderationReason: null,
 	resolution: null,
 };
+
+describe('toMyListingReportItem (spec 0019 AC-4, AC-10)', () => {
+	it('đúng hình dạng của kết quả POST: bảy trường, slug tính từ tiêu đề', () => {
+		expect(toMyListingReportItem(myReportRow())).toEqual({
+			id: REPORT_ID,
+			reason: 'scam',
+			note: 'Chủ trọ đòi chuyển cọc trước khi cho xem phòng.',
+			status: 'open',
+			listing: {
+				id: LISTING_ID,
+				code: LISTING_CODE,
+				slug: LISTING_SLUG,
+				title: LISTING_TITLE,
+			},
+			createdAt: CREATED,
+			updatedAt: CREATED,
+		});
+	});
+
+	it('cùng một báo cáo cho cùng một kết quả dù đi qua câu INSERT hay trang đọc', () => {
+		expect(toMyListingReportItem(myReportRow())).toEqual(
+			toMyListingReport(insertedReportRow()),
+		);
+	});
+
+	it('báo cáo đã đóng: status mới và updatedAt là lúc admin đóng, vẫn không có resolution hay ghi chú của admin', () => {
+		const item = toMyListingReportItem(
+			myReportRow({ status: 'resolved', updatedAt: UPDATED }),
+		);
+		expect(item.status).toBe('resolved');
+		expect(item.updatedAt).toBe(UPDATED);
+		expect(Object.keys(item).sort()).toEqual([
+			'createdAt',
+			'id',
+			'listing',
+			'note',
+			'reason',
+			'status',
+			'updatedAt',
+		]);
+	});
+
+	it('ghi chú null giữ null', () => {
+		expect(
+			toMyListingReportItem(myReportRow({ note: null })).note,
+		).toBeNull();
+	});
+
+	it('cột thừa trong dòng đọc không lọt ra phản hồi của người báo (reporter, resolution, chủ trọ, trạng thái tin)', () => {
+		const extra = {
+			...myReportRow(),
+			reporterId: REPORTER_ID,
+			reporter: { id: REPORTER_ID, email: 'lan@example.com' },
+			resolution: { reason: 'Ghi chú nội bộ của admin.' },
+			listing: {
+				...myReportRow().listing,
+				status: 'hidden_by_admin',
+				deletedAt: null,
+				description: 'Mô tả dài.',
+				property: { landlord: { id: LANDLORD_ID, name: 'Chú Ba' } },
+			},
+		};
+		const item = toMyListingReportItem(extra);
+		expect(Object.keys(item).sort()).toEqual([
+			'createdAt',
+			'id',
+			'listing',
+			'note',
+			'reason',
+			'status',
+			'updatedAt',
+		]);
+		expect(Object.keys(item.listing).sort()).toEqual([
+			'code',
+			'id',
+			'slug',
+			'title',
+		]);
+		expect(JSON.stringify(item)).not.toMatch(
+			/lan@example|Ghi chú nội bộ|Chú Ba|hidden_by_admin|Mô tả dài/,
+		);
+	});
+
+	it('giá trị lạ từ DB là lỗi hệ thống, không lọt ra như dữ liệu hợp lệ', () => {
+		expect(() =>
+			toMyListingReportItem(myReportRow({ status: 'closed' })),
+		).toThrow();
+		expect(() =>
+			toMyListingReportItem(myReportRow({ reason: 'spam' })),
+		).toThrow();
+	});
+});
 
 describe('toMyListingReport (spec 0019 AC-1)', () => {
 	it('đúng chín trường của báo cáo của người báo, kèm slug tính từ tiêu đề', () => {

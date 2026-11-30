@@ -6,16 +6,20 @@ import type { RequestUser } from '../common/http/authenticated-request';
 import type { ListingsRepository } from '../listings/listings.repository';
 import type { SettingsService } from '../settings/settings.service';
 import type { CreateListingReportDto } from './dto/create-listing-report.dto';
+import type { MyListingReportsQueryDto } from './dto/my-listing-reports-query.dto';
 import {
 	ADMIN_ID,
 	LANDLORD_ID,
 	LISTING_ID,
+	OTHER_REPORT_ID,
 	REPORTER_ID,
 	insertedReportRow,
+	myReportRow,
 } from './listing-reports.fixtures';
 import type {
 	InsertedListingReportRow,
 	ListingReportsRepository,
+	MyListingReportRow,
 } from './listing-reports.repository';
 import { ListingReportsService } from './listing-reports.service';
 
@@ -249,5 +253,131 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 			await service.create(TENANT, LISTING_ID, CREATE, NOW);
 			expect(listings.findLandlordIdOf).toHaveBeenCalledWith(LISTING_ID);
 		});
+	});
+});
+
+describe('ListingReportsService.listMine (spec 0019 AC-4, AC-10)', () => {
+	const QUERY: MyListingReportsQueryDto = { page: 1, pageSize: 20 };
+
+	function buildList(
+		rows: MyListingReportRow[] = [myReportRow()],
+		total = 1,
+	) {
+		const repository = {
+			findMyPage: jest.fn(() => Promise.resolve({ rows, total })),
+		};
+		const listings = {
+			isPubliclyVisible: jest.fn(),
+			findLandlordIdOf: jest.fn(),
+		};
+		const settings = { getValue: jest.fn() };
+		const service = new ListingReportsService(
+			repository as unknown as ListingReportsRepository,
+			listings as unknown as ListingsRepository,
+			settings as unknown as SettingsService,
+		);
+		return { service, repository, listings, settings };
+	}
+
+	it('đọc đúng báo cáo của người trong token: reporterId là userId, không nhận từ query', async () => {
+		const { service, repository } = buildList();
+		await service.listMine(TENANT, QUERY);
+		expect(repository.findMyPage).toHaveBeenCalledTimes(1);
+		expect(repository.findMyPage).toHaveBeenCalledWith(
+			REPORTER_ID,
+			{ status: undefined, listingId: undefined },
+			0,
+			20,
+		);
+	});
+
+	it('chủ trọ của tin cũng chỉ đọc báo cáo của chính họ, không có đường nào đọc báo cáo về tin của họ', async () => {
+		const { service, repository } = buildList();
+		await service.listMine(OWNER, QUERY);
+		expect(repository.findMyPage).toHaveBeenCalledWith(
+			LANDLORD_ID,
+			expect.anything(),
+			0,
+			20,
+		);
+	});
+
+	it('truyền bộ lọc status và listingId xuống Repository', async () => {
+		const { service, repository } = buildList();
+		await service.listMine(TENANT, {
+			...QUERY,
+			status: 'open',
+			listingId: LISTING_ID,
+		});
+		expect(repository.findMyPage).toHaveBeenCalledWith(
+			REPORTER_ID,
+			{ status: 'open', listingId: LISTING_ID },
+			0,
+			20,
+		);
+	});
+
+	it('phân trang: skip tính từ page và pageSize, kết quả mang lại page và pageSize của query', async () => {
+		const { service, repository } = buildList([myReportRow()], 45);
+		const page = await service.listMine(TENANT, { page: 3, pageSize: 10 });
+		expect(repository.findMyPage).toHaveBeenCalledWith(
+			REPORTER_ID,
+			expect.anything(),
+			20,
+			10,
+		);
+		expect(page).toMatchObject({ total: 45, page: 3, pageSize: 10 });
+	});
+
+	it('trả { items, total, page, pageSize } với phần tử bảy trường, không người báo, resolution hay ghi chú admin', async () => {
+		const { service } = buildList([
+			myReportRow({ status: 'dismissed' }),
+			myReportRow({ id: OTHER_REPORT_ID }),
+		]);
+		const page = await service.listMine(TENANT, QUERY);
+		expect(Object.keys(page).sort()).toEqual([
+			'items',
+			'page',
+			'pageSize',
+			'total',
+		]);
+		expect(page.items).toHaveLength(2);
+		for (const item of page.items) {
+			expect(Object.keys(item).sort()).toEqual([
+				'createdAt',
+				'id',
+				'listing',
+				'note',
+				'reason',
+				'status',
+				'updatedAt',
+			]);
+		}
+		expect(page.items[0]?.status).toBe('dismissed');
+	});
+
+	it('không có báo cáo nào thì trả trang rỗng', async () => {
+		const { service } = buildList([], 0);
+		await expect(service.listMine(TENANT, QUERY)).resolves.toEqual({
+			items: [],
+			total: 0,
+			page: 1,
+			pageSize: 20,
+		});
+	});
+
+	it('admin: 403 PERMISSION_DENIED và không đọc dòng nào (admin đọc bằng /moderation/listing-reports)', async () => {
+		const { service, repository } = buildList();
+		const error = await errorOf(service.listMine(ADMIN, QUERY));
+		expect(error.code).toBe(ErrorCode.PERMISSION_DENIED);
+		expect(repository.findMyPage).not.toHaveBeenCalled();
+	});
+
+	it('không áp luật hiển thị công khai: không hỏi isPubliclyVisible, chủ trọ hay hạn mức dùng thử', async () => {
+		const { service, listings, settings } = buildList();
+		await service.listMine(TENANT, QUERY);
+		expect(listings.isPubliclyVisible).not.toHaveBeenCalled();
+		expect(listings.findLandlordIdOf).not.toHaveBeenCalled();
+		expect(settings.getValue).not.toHaveBeenCalled();
 	});
 });

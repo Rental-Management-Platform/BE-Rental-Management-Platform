@@ -14,6 +14,12 @@ export interface ListingReportModerationFilter {
 	readonly reporterId?: string;
 }
 
+/** Bộ lọc của danh sách người báo (spec 0019 AC-4). Mọi trạng thái, mọi tin khi không lọc; người báo không nằm ở đây. */
+export interface MyListingReportFilter {
+	readonly status?: ListingReportStatus;
+	readonly listingId?: string;
+}
+
 /**
  * Dòng báo cáo vừa chèn kèm `id`, mã và tiêu đề của tin (spec 0019 AC-1): chèn và nối `listings` trong cùng một câu
  * SQL nên không có khe hở giữa hai lần đọc. Cột là chuỗi thô: ánh xạ ra kiểu hẹp nằm ở mapper.
@@ -29,6 +35,25 @@ export interface InsertedListingReportRow {
 	readonly listingCode: string;
 	readonly listingTitle: string;
 }
+
+/**
+ * Phần tử của người báo (spec 0019 AC-4, AC-10) chỉ chọn bảy cột của báo cáo và `id`, `code`, `title` của tin: không
+ * `reporterId`, không người báo, không chủ trọ, không `status` hay `deleted_at` của tin. Ghi chú và tên của admin nằm ở
+ * `moderation_logs`, bảng này không chọn đến.
+ */
+const mySelect = {
+	id: true,
+	reason: true,
+	note: true,
+	status: true,
+	createdAt: true,
+	updatedAt: true,
+	listing: { select: { id: true, code: true, title: true } },
+} satisfies Prisma.ListingReportSelect;
+
+export type MyListingReportRow = Prisma.ListingReportGetPayload<{
+	select: typeof mySelect;
+}>;
 
 /**
  * Tin chỉ chọn `id`, `code`, `title`, `status`, `updated_at`, `deleted_at` và chủ trọ qua nhà trọ (`id`, `name`); người
@@ -110,6 +135,41 @@ export class ListingReportsRepository {
 			FROM inserted i
 			JOIN listings l ON l.id = i.listing_id`;
 		return rows[0] ?? null;
+	}
+
+	// ----- đọc của người báo -----
+
+	/**
+	 * Một trang báo cáo của CHÍNH người báo (spec 0019 AC-4): `reporter_id` luôn là điều kiện đầu tiên, lấy từ token chứ
+	 * không từ query, nên không ai đọc được báo cáo của người khác (AC-10). Thêm `status` và `listingId` khi có. Mới nhất
+	 * trước (`created_at` giảm dần, rồi `id` giảm dần), đúng chỉ mục `listing_reports_reporter_id_created_at_idx`. Không
+	 * áp luật hiển thị công khai: báo cáo là hồ sơ của chính người báo nên tin đã ẩn hay xóa mềm vẫn hiện đủ `id`, `code`,
+	 * `title`. Danh sách và `total` dùng cùng một điều kiện.
+	 */
+	async findMyPage(
+		reporterId: string,
+		filter: MyListingReportFilter,
+		skip: number,
+		take: number,
+	): Promise<{ rows: MyListingReportRow[]; total: number }> {
+		const where: Prisma.ListingReportWhereInput = {
+			reporterId,
+			...(filter.status === undefined ? {} : { status: filter.status }),
+			...(filter.listingId === undefined
+				? {}
+				: { listingId: filter.listingId }),
+		};
+		const [rows, total] = await Promise.all([
+			this.prisma.listingReport.findMany({
+				where,
+				orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+				skip,
+				take,
+				select: mySelect,
+			}),
+			this.prisma.listingReport.count({ where }),
+		]);
+		return { rows, total };
 	}
 
 	// ----- kiểm duyệt của admin -----

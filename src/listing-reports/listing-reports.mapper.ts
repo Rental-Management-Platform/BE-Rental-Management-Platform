@@ -17,6 +17,7 @@ import type {
 	InsertedListingReportRow,
 	ModerationListingReportDetailRow,
 	ModerationListingReportRow,
+	MyListingReportRow,
 } from './listing-reports.repository';
 
 /** Ba thứ mỗi phần tử của admin cần mà không nằm trong dòng báo cáo, đọc một lần cho cả trang (spec 0019 AC-5). */
@@ -36,27 +37,73 @@ function parseListingStatus(value: string): ListingStatus {
 	throw new Error(`Trạng thái tin không hợp lệ trong DB: ${value}`);
 }
 
+/** Các trường một báo cáo của người báo cần, đã gom về một dạng dù đến từ câu INSERT hay từ trang đọc. */
+interface MyReportFields {
+	readonly id: string;
+	readonly reason: string;
+	readonly note: string | null;
+	readonly status: string;
+	readonly createdAt: Date;
+	readonly updatedAt: Date;
+	readonly listing: {
+		readonly id: string;
+		readonly code: string;
+		readonly title: string;
+	};
+}
+
+/**
+ * Chọn từng trường một (không trải `fields` ra) nên dòng đọc có thêm cột nào cũng không lọt ra phản hồi của người báo
+ * (spec 0019 AC-10). `slug` tính lúc đọc bằng `toSlug(title)`.
+ */
+function buildMyListingReport(fields: MyReportFields): MyListingReportResponse {
+	return {
+		id: fields.id,
+		reason: parseListingReportReason(fields.reason),
+		note: fields.note,
+		status: parseListingReportStatus(fields.status),
+		listing: {
+			id: fields.listing.id,
+			code: fields.listing.code,
+			slug: toSlug(fields.listing.title),
+			title: fields.listing.title,
+		},
+		createdAt: fields.createdAt,
+		updatedAt: fields.updatedAt,
+	};
+}
+
 /**
  * Báo cáo của chính người báo (spec 0019 AC-1): dựng từ dòng vừa chèn cộng mã và tiêu đề của tin. Không có người báo,
- * `resolution` hay thông tin chủ trọ. `slug` tính lúc đọc bằng `toSlug(title)`.
+ * `resolution` hay thông tin chủ trọ.
  */
 export function toMyListingReport(
 	row: InsertedListingReportRow,
 ): MyListingReportResponse {
-	return {
+	return buildMyListingReport({
 		id: row.id,
-		reason: parseListingReportReason(row.reason),
+		reason: row.reason,
 		note: row.note,
-		status: parseListingReportStatus(row.status),
+		status: row.status,
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
 		listing: {
 			id: row.listingId,
 			code: row.listingCode,
-			slug: toSlug(row.listingTitle),
 			title: row.listingTitle,
 		},
-		createdAt: row.createdAt,
-		updatedAt: row.updatedAt,
-	};
+	});
+}
+
+/**
+ * Phần tử của `GET /me/reports` (spec 0019 AC-4, AC-10): đúng hình dạng của kết quả `POST`. `updatedAt` của báo cáo đã
+ * đóng là lúc admin đóng (do câu `UPDATE` đặt). Không có người báo, `resolution`, ghi chú hay tên của admin, thông tin
+ * chủ trọ: dòng đọc không chứa chúng.
+ */
+export function toMyListingReportItem(
+	row: MyListingReportRow,
+): MyListingReportResponse {
+	return buildMyListingReport(row);
 }
 
 /** `resolution` chỉ có khi báo cáo đã đóng (và có dòng log đóng): `null` khi còn `open`, kể cả khi truyền vào kết quả cũ. */

@@ -7,6 +7,7 @@ import {
 	insertedReportRow,
 	moderationReportDetailRow,
 	moderationReportRow,
+	myReportRow,
 } from './listing-reports.fixtures';
 import { ListingReportsRepository } from './listing-reports.repository';
 
@@ -124,6 +125,115 @@ describe('ListingReportsRepository.insertIfNoOpen (spec 0019 AC-1, AC-3)', () =>
 		await expect(
 			repository.insertIfNoOpen(REPORTER_ID, LISTING_ID, 'scam', 'x'),
 		).resolves.toBe(row);
+	});
+});
+
+describe('ListingReportsRepository.findMyPage (spec 0019 AC-4, AC-10)', () => {
+	function build(rows: unknown[] = [myReportRow()], total = 1) {
+		const findMany = jest.fn(() => Promise.resolve(rows));
+		const count = jest.fn(() => Promise.resolve(total));
+		const repository = new ListingReportsRepository({
+			listingReport: { findMany, count },
+		} as unknown as PrismaService);
+		return { repository, findMany, count };
+	}
+
+	it('không lọc thì điều kiện duy nhất là reporterId của người gọi, cho cả danh sách lẫn total', async () => {
+		const { repository, findMany, count } = build();
+		await repository.findMyPage(REPORTER_ID, {}, 0, 20);
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ where: { reporterId: REPORTER_ID } }),
+		);
+		expect(count).toHaveBeenCalledWith({
+			where: { reporterId: REPORTER_ID },
+		});
+	});
+
+	it('reporterId luôn có mặt dù có bộ lọc nào: bộ lọc chỉ thu hẹp, không bao giờ đổi người báo (AC-10)', async () => {
+		const { repository, findMany, count } = build();
+		await repository.findMyPage(
+			REPORTER_ID,
+			{ status: 'open', listingId: LISTING_ID },
+			0,
+			20,
+		);
+		const where = {
+			reporterId: REPORTER_ID,
+			status: 'open',
+			listingId: LISTING_ID,
+		};
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({ where }),
+		);
+		expect(count).toHaveBeenCalledWith({ where });
+	});
+
+	it('mỗi bộ lọc đứng một mình chỉ thêm đúng điều kiện của nó', async () => {
+		const { repository, count } = build();
+		await repository.findMyPage(REPORTER_ID, { status: 'resolved' }, 0, 20);
+		expect(count).toHaveBeenLastCalledWith({
+			where: { reporterId: REPORTER_ID, status: 'resolved' },
+		});
+		await repository.findMyPage(
+			REPORTER_ID,
+			{ listingId: LISTING_ID },
+			0,
+			20,
+		);
+		expect(count).toHaveBeenLastCalledWith({
+			where: { reporterId: REPORTER_ID, listingId: LISTING_ID },
+		});
+	});
+
+	it('mới nhất trước: created_at giảm dần rồi id giảm dần, phân trang bằng skip và take', async () => {
+		const { repository, findMany } = build();
+		await repository.findMyPage(REPORTER_ID, {}, 40, 20);
+		expect(findMany).toHaveBeenCalledWith(
+			expect.objectContaining({
+				orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+				skip: 40,
+				take: 20,
+			}),
+		);
+	});
+
+	it('không áp luật hiển thị công khai: không lọc theo trạng thái hay deletedAt của tin, nên tin đã ẩn hay xóa mềm vẫn hiện', async () => {
+		const { repository, findMany } = build();
+		await repository.findMyPage(REPORTER_ID, {}, 0, 20);
+		const [call] = findMany.mock.calls[0] as unknown as [
+			{ where: Record<string, unknown> },
+		];
+		expect(JSON.stringify(call.where)).not.toMatch(
+			/deletedAt|listing":|visible|hidden/,
+		);
+	});
+
+	it('chỉ chọn bảy cột của báo cáo và id, code, title của tin: không người báo, chủ trọ, trạng thái tin hay mật khẩu (AC-10)', async () => {
+		const { repository, findMany } = build();
+		await repository.findMyPage(REPORTER_ID, {}, 0, 20);
+		const [call] = findMany.mock.calls[0] as unknown as [
+			{ select: Record<string, unknown> },
+		];
+		expect(call.select).toEqual({
+			id: true,
+			reason: true,
+			note: true,
+			status: true,
+			createdAt: true,
+			updatedAt: true,
+			listing: { select: { id: true, code: true, title: true } },
+		});
+		expect(JSON.stringify(call.select)).not.toMatch(
+			/reporter|property|landlord|password|phone|email|description/i,
+		);
+	});
+
+	it('trả dòng và total', async () => {
+		const row = myReportRow();
+		const { repository } = build([row], 9);
+		await expect(
+			repository.findMyPage(REPORTER_ID, {}, 0, 20),
+		).resolves.toEqual({ rows: [row], total: 9 });
 	});
 });
 

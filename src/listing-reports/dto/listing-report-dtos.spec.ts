@@ -4,6 +4,7 @@ import type { FieldError } from '../../common/errors/error-code';
 import { ModerationReasonDto } from '../../moderation/dto/moderation-reason.dto';
 import { CreateListingReportDto } from './create-listing-report.dto';
 import { ListingReportModerationQueryDto } from './listing-report-moderation-query.dto';
+import { MyListingReportsQueryDto } from './my-listing-reports-query.dto';
 
 type DtoClass = new () => object;
 
@@ -211,6 +212,79 @@ describe('CreateListingReportDto (spec 0019 AC-1)', () => {
 				expect(fields(errors)).toEqual([key]);
 			},
 		);
+	});
+});
+
+describe('MyListingReportsQueryDto (spec 0019 AC-4)', () => {
+	const validateQuery = (payload: object) =>
+		validate(MyListingReportsQueryDto, payload, 'query');
+
+	it('không tham số nào: trang 1, 20 dòng, không bộ lọc', async () => {
+		const { errors, value } = await validateQuery({});
+		expect(errors).toEqual([]);
+		expect(value).toMatchObject({ page: 1, pageSize: 20 });
+		expect(value).toMatchObject({
+			status: undefined,
+			listingId: undefined,
+		});
+	});
+
+	it('hai bộ lọc hợp lệ cùng lúc qua, page và pageSize đổi từ chuỗi sang số', async () => {
+		const { errors, value } = await validateQuery({
+			page: '2',
+			pageSize: '10',
+			status: 'open',
+			listingId: UUID,
+		});
+		expect(errors).toEqual([]);
+		expect(value).toMatchObject({
+			page: 2,
+			pageSize: 10,
+			status: 'open',
+			listingId: UUID,
+		});
+	});
+
+	it.each(['open', 'resolved', 'dismissed'])(
+		'status %s qua',
+		async (status) => {
+			expect((await validateQuery({ status })).errors).toEqual([]);
+		},
+	);
+
+	it('biên của page và pageSize: 1 và 50 qua, 0 và 51 bị từ chối', async () => {
+		expect(
+			(await validateQuery({ page: '1', pageSize: '50' })).errors,
+		).toEqual([]);
+		expect(fields((await validateQuery({ page: '0' })).errors)).toEqual([
+			'page',
+		]);
+		expect(
+			fields((await validateQuery({ pageSize: '51' })).errors),
+		).toEqual(['pageSize']);
+	});
+
+	it.each([
+		['status lạ', { status: 'closed' }, 'status'],
+		['status viết hoa', { status: 'OPEN' }, 'status'],
+		['status rỗng', { status: '' }, 'status'],
+		['listingId không phải UUID', { listingId: 'abc' }, 'listingId'],
+		[
+			'listingId là slug-mã',
+			{ listingId: 'phong-tro-k7m2xq9a' },
+			'listingId',
+		],
+		['listingId rỗng', { listingId: '' }, 'listingId'],
+		['tham số lạ reason', { reason: 'scam' }, 'reason'],
+		[
+			'tham số lạ reporterId: không đổi được người báo',
+			{ reporterId: UUID },
+			'reporterId',
+		],
+		['tham số lạ sort', { sort: 'asc' }, 'sort'],
+	])('%s: 400 kèm đúng trường', async (_name, payload, field) => {
+		const { errors } = await validateQuery(payload);
+		expect(fields(errors)).toEqual([field]);
 	});
 });
 

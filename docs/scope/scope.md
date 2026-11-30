@@ -44,7 +44,7 @@ _Đây là các khuyến nghị để việc làm gọn gàng, không phải yê
 | 26 | Thống kê cho chủ trọ | Release 26 | done |
 | 27 | Admin: thống kê tổng quan | Release 27 | done |
 | 28 | Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy | Release 28 | planned |
-| 29 | Báo cáo tin có nội dung không phù hợp | Release 29 | in-progress |
+| 29 | Báo cáo tin có nội dung không phù hợp | Release 29 | done |
 | 23 | Đóng gói Docker và phát hành | Release 23 | planned |
 
 ## Foundations (đã có)
@@ -350,13 +350,13 @@ Hàng 17 mới cho doanh thu tổng, theo gói, theo ngày hoặc tháng. Thêm 
 
 ## Release 29: báo cáo tin không phù hợp
 
-### 29. Báo cáo tin có nội dung không phù hợp · in-progress
+### 29. Báo cáo tin có nội dung không phù hợp · done
 Tin hiện ngay khi đăng, không có bước duyệt, nên hiện admin chỉ biết một tin vi phạm khi tự lướt thấy. "Báo cáo tin xấu" từng bị hoãn khỏi MVP (chốt 2026-10-11, mục Deferred). Theo yêu cầu của bạn ngày 2026-11-30, thêm đường để người dùng báo cáo một tin có nội dung không phù hợp, và admin là người nhận và ghi nhận các báo cáo đó: xem danh sách, mở từng báo cáo cùng tin bị báo, rồi ghi nhận kết quả xử lý. `/scope` hiểu "bài đăng" là một tin đăng (hàng 8), không phải đánh giá (đã có đường ẩn riêng ở hàng 22 và 24) hay tin nhắn. Việc ẩn tin vi phạm đã có ở hàng 8 (`listing:moderate`), hàng này lo phần báo cáo đi vào và được ghi nhận. Đã thiết kế đầy đủ ở spec 0019 (15 AC, 2 mốc), bạn Accept nội dung ngày 2026-11-30: người đã đăng nhập (người tìm trọ và chủ trọ, trừ tin của chính mình) báo một tin đang hiện công khai với lý do chọn sẵn (`false_info`, `scam`, `unavailable`, `inappropriate`, `other`) cộng ghi chú tùy chọn; một bảng `listing_reports`, mỗi người một báo cáo đang mở cho mỗi tin (DB chặn cả khi gửi đồng thời, đóng rồi thì báo lại được), tối đa 10 báo cáo mỗi giờ; admin lọc danh sách, mở chi tiết và đóng báo cáo bằng `resolve` hay `dismiss` kèm ghi chú bắt buộc, ghi ở `moderation_logs`; báo cáo tách rời việc ẩn tin (admin ẩn bằng route có sẵn của hàng 8, báo cáo không tự ẩn hay tự đóng); người báo xem lại báo cáo của mình ở `GET /me/reports` nhưng không thấy ghi chú của admin; module quyền mới `report` (`moderate` chỉ admin giữ) kèm migration dữ liệu; không có dữ liệu mẫu trong `seed:demo`, nhưng `--reset` phải xóa được báo cáo.
 **Done when:** người dùng được phép (theo spec) báo cáo một tin đang hiện kèm lý do, và báo cáo lặp bị xử lý theo luật spec đã chốt; admin xem được danh sách báo cáo có phân trang, lọc theo trạng thái, mỗi dòng cho biết tin bị báo, lý do, người báo và thời điểm; admin ghi nhận một báo cáo và trạng thái đó được lưu, mở lại vẫn thấy; người không phải admin không xem được báo cáo của người khác; phản hồi không bao giờ lộ mật khẩu hay mã băm.
 - [x] Design it (spec): `/architect listing reports`
-- [ ] Build it: `/develop listing reports`
+- [x] Build it: `/develop listing reports`
    - [x] Mốc 1: báo cáo đi vào, admin xem và ghi nhận: migration bảng `listing_reports` kèm quyền mặc định, module quyền `report`, `POST /listings/:id/reports`, danh sách, chi tiết, `resolve` và `dismiss` của admin, bước xóa báo cáo trong `deleteDemoData`, tài liệu và kiểm cuối (AC-1 đến AC-3, AC-5 đến AC-14)
-   - [ ] Mốc 2: người báo xem lại báo cáo của mình: `GET /me/reports`, tài liệu và kiểm cuối (AC-4, AC-10, AC-15)
+   - [x] Mốc 2: người báo xem lại báo cáo của mình: `GET /me/reports`, tài liệu và kiểm cuối (AC-4, AC-10, AC-15)
 Spec [0019](../specs/0019-listing-reports/index.md) (15 AC, 2 mốc, nội dung đã được bạn Accept ngày 2026-11-30; trạng thái spec đi theo tính năng) · code in `src/listing-reports/`, `src/moderation/`, `src/common/`, `src/database/seed-demo.ts`, `prisma/` · tài liệu in `docs/api/`
 
 ## Release 23: đóng gói Docker và phát hành

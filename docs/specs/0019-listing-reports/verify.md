@@ -2,7 +2,7 @@
 
 _Steps derived from spec 0019 acceptance criteria. `/check verify` runs these; `/test` locks the durable ones._
 
-Tình trạng: **mốc 1 đã build và đã chạy thật trên database thử `rental_management_verify` (2026-11-30)**. Mốc 1 là báo cáo đi vào (`POST /listings/:id/reports`), admin xem danh sách và chi tiết, đóng bằng `resolve` hay `dismiss`, migration, module quyền `report`, bước xóa báo cáo trong `seed:demo --reset`. **Mốc 2 (`GET /me/reports`, AC-4 và phần còn lại của AC-10) chưa build**, nên các bước của nó ở cuối file còn để trống. DB dev `rental_management` chưa được áp migration: bạn cần `npm run migration:deploy`.
+Tình trạng: **cả hai mốc đã build và đã chạy thật trên database thử `rental_management_verify` (2026-11-30)**. Mốc 1 là báo cáo đi vào (`POST /listings/:id/reports`), admin xem danh sách và chi tiết, đóng bằng `resolve` hay `dismiss`, migration, module quyền `report`, bước xóa báo cáo trong `seed:demo --reset`. Mốc 2 là `GET /me/reports` (AC-4 và phần còn lại của AC-10), kết quả ở mục "Mốc 2" cuối file. DB dev `rental_management` chưa được áp migration: bạn cần `npm run migration:deploy`.
 
 Cách chạy lại: bộ script ở thư mục ghi nhớ của dự án (`verify-scripts-0019/`, mô tả trong `project_listing_reports.md`). Mỗi lượt là một lần sạch: reset DB thử, migrate, seed, dựng dữ liệu, kiểm. Chế độ `lift` vá `dist` (không phải mã nguồn) nâng nhóm `reportWrite` lên 1000 để các ca cần nhiều lần gọi của một người không đụng giới hạn 10 mỗi giờ; chế độ thường giữ đúng 10.
 
@@ -71,13 +71,13 @@ Cách chạy lại: bộ script ở thư mục ghi nhớ của dự án (`verify
 - [x] `resolution` từ `moderation_logs` loại đích `listing_report`: `resolvedAt` bằng `created_at` của dòng log, `resolvedBy` đúng admin → AC-5, AC-7
 - [x] Bộ lọc admin từ query qua `@IsIn` và `@IsUUID`: lọc đúng và sai bị 400 → AC-5
 - [x] Người thao tác, ghi chú, đồng hồ của `resolve` và `dismiss`: log có đúng `actor_id` (hai admin khác nhau), `reason` đã bỏ khoảng trắng, `updated_at` đổi → AC-7
-- [ ] `GET /me/reports`: tập báo cáo theo `reporter_id` của token, bộ lọc `status` và `listingId` → mốc 2, AC-4
+- [x] `GET /me/reports`: tập báo cáo theo `reporter_id` của token (người khác và chủ trọ của tin không đọc được báo cáo không phải của mình), bộ lọc `status` và `listingId` từ query qua `@IsIn` và `@IsUUID`, mỗi tập khớp truy vấn độc lập; `reporterId` trong query bị 400 → mốc 2, AC-4, AC-10
 
 ### Commands
 
 - [x] `npx tsc --noEmit` → không lỗi (kể cả file test)
 - [x] `npx eslint "src/**/*.ts" "test/**/*.ts"` (không `--fix`) → sạch
-- [x] `npm test` → 120 suite, 2951 test đều qua (module mới thêm khoảng 196 test; `migration-defaults.spec.ts` ghép thêm migration này và chấp nhận module `report` được đưa lại sau migration dọn)
+- [x] `npm test` → 120 suite, 2951 test đều qua sau mốc 1 (module mới thêm khoảng 196 test; `migration-defaults.spec.ts` ghép thêm migration này và chấp nhận module `report` được đưa lại sau migration dọn); **2994 test đều qua sau mốc 2** (thêm 43: DTO của `GET /me/reports`, đọc của Repository, ánh xạ phần tử người báo, `listMine` của Service, khai báo route)
 - [x] `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` trên DB thử đã áp mọi migration → `-- This is an empty migration.` (chỉ mục một phần viết tay không làm hiện lệch)
 - [x] Hỏi schema thật bằng `schema-live.js` → tám cột đúng kiểu và mặc định, bốn CHECK, hai khóa ngoại `ON DELETE RESTRICT`, chỉ mục duy nhất một phần `WHERE (status = 'open')`, hai chỉ mục sắp giảm dần, quyền mặc định của hai loại
 - [ ] `npm run migration:deploy` trên DB dev `rental_management` → **bạn chạy** (tôi chưa chạm DB dev)
@@ -115,7 +115,7 @@ Cả route qua HTTP (gồm ba lần đọc thêm), trung vị 14 lần: trang đ
 
 ## Acceptance-criteria coverage
 
-- AC-1 … các bước POST, biên `note` và `reason`, người báo từ token, bảng Value sourcing · AC-2 … thứ tự kiểm lỗi, bảy lý do tin biến mất, admin, tự báo, 401, thiếu quyền, `ACCOUNT_LOCKED` · AC-3 … trùng, báo lại sau khi đóng, 20 cùng lúc (giới hạn đã nâng) và 10 cùng lúc ở giới hạn thật · AC-4 … **mốc 2, chưa làm** · AC-5 … danh sách admin, bộ lọc, `openReportCount`, tin xóa mềm, `moderationReason` · AC-6 … chi tiết · AC-7 … `resolve`, `dismiss`, một dòng log, tin không đổi · AC-8 … đóng lại, 404, 400, `ACCOUNT_LOCKED`, hai admin đua · AC-9 … ẩn tin và đóng báo cáo độc lập, người báo và chủ trọ bị khóa · AC-10 … phản hồi của người báo và của admin (phần `GET /me/reports` thuộc mốc 2) · AC-11 … quyền mặc định, `GET /permissions`, `PERMISSION_ADMIN_ONLY` · AC-12 … 10 mỗi giờ, 429 kèm `Retry-After`, đếm theo người và theo route · AC-13 … tám lần từ chối và hai tổ hợp được phép ở DB · AC-14 … `seed:demo --reset` hai lần · AC-15 … smoke và test đơn vị (chưa chạy lại Newman vì không còn).
+- AC-1 … các bước POST, biên `note` và `reason`, người báo từ token, bảng Value sourcing · AC-2 … thứ tự kiểm lỗi, bảy lý do tin biến mất, admin, tự báo, 401, thiếu quyền, `ACCOUNT_LOCKED` · AC-3 … trùng, báo lại sau khi đóng, 20 cùng lúc (giới hạn đã nâng) và 10 cùng lúc ở giới hạn thật · AC-4 … mốc 2: `GET /me/reports` (hình dạng, thứ tự, phân trang, hai bộ lọc, tin ẩn hay xóa mềm vẫn hiện, admin 403, `Cache-Control`) · AC-5 … danh sách admin, bộ lọc, `openReportCount`, tin xóa mềm, `moderationReason` · AC-6 … chi tiết · AC-7 … `resolve`, `dismiss`, một dòng log, tin không đổi · AC-8 … đóng lại, 404, 400, `ACCOUNT_LOCKED`, hai admin đua · AC-9 … ẩn tin và đóng báo cáo độc lập, người báo và chủ trọ bị khóa · AC-10 … phản hồi của người báo và của admin, người báo A không thấy báo cáo của B, chủ trọ của tin không thấy báo cáo về tin của mình · AC-11 … quyền mặc định, `GET /permissions`, `PERMISSION_ADMIN_ONLY` · AC-12 … 10 mỗi giờ, 429 kèm `Retry-After`, đếm theo người và theo route; 300 mỗi phút của `GET /me/reports` · AC-13 … tám lần từ chối và hai tổ hợp được phép ở DB · AC-14 … `seed:demo --reset` hai lần · AC-15 … smoke và test đơn vị (chưa chạy lại Newman vì không còn).
 
 ## Ghi chú cho người review
 
@@ -125,10 +125,36 @@ Cả route qua HTTP (gồm ba lần đọc thêm), trung vị 14 lần: trang đ
 - Bốn route admin không có `@RateLimited` (đúng AC-12); test duyệt route chỉ kiểm kiểu truy cập.
 - Token cấp trước migration (chưa có khóa `report:*`) bị 403 cho tới lần refresh: đây là điều spec nêu và là hệ quả của guard quyền đọc từ token; tôi **chưa thử riêng** trường hợp token cũ trên server (mọi token trong bộ kiểm đều cấp sau migration).
 
-## Mốc 2 (chưa build)
+## Mốc 2 (đã build và chạy thật trên database thử, 2026-11-30)
 
-- [ ] `GET /me/reports` trả `{ items, total, page, pageSize }` chỉ báo cáo của người gọi, mới nhất trước, mỗi phần tử bảy trường, không `reporter`, `resolution` hay ghi chú của admin; admin 403; `Cache-Control: private, no-store` → AC-4, AC-10
-- [ ] Lọc `status`, `listingId`; tham số lạ hay giá trị sai → 400; báo cáo của tin đã ẩn hay xóa mềm vẫn hiện → AC-4
-- [ ] Chủ trọ của tin gọi `GET /me/reports` không thấy báo cáo về tin của mình; người báo A không thấy báo cáo của B → AC-10
-- [ ] 300 lần mỗi phút theo IP (`publicRead`) → AC-12
-- [ ] Chạy lại AC-1, AC-3, AC-5, AC-7 với báo cáo vừa đóng → AC-15
+Dữ liệu dựng bằng chính API thật: `m1` báo bốn tin (một tin sau đó bị admin ẩn bằng `POST /moderation/listings/:id/hide`, một tin bị xóa mềm), `m2` báo một tin chung với `m1`, chủ trọ `ml1` báo tin của chủ trọ `ml2`; admin đóng hai báo cáo của `m1` (một `resolve`, một `dismiss`, ghi chú nội bộ riêng cho từng cái) rồi `m1` báo lại một tin sau khi đã đóng. Kết quả: `check.js` chế độ `lift` **57 trên 57** (43 ca của mốc 1 cộng 14 ca mới), chế độ thường phần `rate` **3 trên 3**.
+
+- [x] `GET /me/reports` trả `{ items, total, page, pageSize }` chỉ báo cáo của người gọi, mới nhất trước (đối chiếu `created_at` giảm dần rồi `id` giảm dần trong DB), mỗi phần tử đúng bảy trường, `listing` đúng bốn trường, từng giá trị khớp dòng DB; `Cache-Control: private, no-store` → AC-4, AC-10
+- [x] Phần tử của báo cáo còn `open` giống hệt kết quả `POST` đã nhận lúc gửi → AC-4
+- [x] Báo cáo đã đóng: `status` mới, `updatedAt` bằng `updated_at` của DB và sau `createdAt`; cả phản hồi không chứa ghi chú nội bộ của admin, tên hay id của admin, `resolution`, `resolvedBy`, email, số điện thoại, id của người báo hay chủ trọ → AC-4, AC-10
+- [x] Tin bị admin ẩn và tin xóa mềm (cả hai đều 404 ở chi tiết công khai) vẫn hiện đủ `id`, `code`, `slug`, `title`; trạng thái báo cáo không đổi theo tin → AC-4
+- [x] Phân trang: `pageSize` 2 qua ba trang (2, 2, 1 dòng) ghép lại đúng danh sách đầy đủ; trang vượt cuối rỗng giữ `total`; `pageSize` 50 và `page` 1.000.000 không lỗi → AC-4
+- [x] Lọc `status` (ba giá trị), `listingId`, tổ hợp hai bộ lọc, tin chưa từng báo, UUID không tồn tại: mỗi tập khớp truy vấn độc lập; `?listingId=...&status=open` ra đúng một dòng cho tin đã báo; báo lại sau khi đóng ra hai dòng `open` rồi `resolved` → AC-4
+- [x] 14 giá trị sai: `status` lạ, viết hoa, rỗng; `listingId` không phải UUID, là `slug-mã`, rỗng; `pageSize` 51 và 0; `page` 0, `abc`, 1.000.001; `reporterId`, `reason`, `sort` → 400 `VALIDATION_FAILED` kèm đúng trường → AC-4, AC-10
+- [x] Người báo B không thấy báo cáo của A (kể cả cùng tin), `?reporterId=` bị 400 chứ không đổi được người báo → AC-10
+- [x] Chủ trọ của tin (`ml1` sở hữu M1 và M2 có hai báo cáo trong DB) chỉ thấy báo cáo do chính mình gửi; `?listingId=` là tin của mình ra `total` 0; chủ trọ `ml2` (ba báo cáo về tin của mình) thấy 0; `GET /me/listings` và chi tiết tin gửi cho chủ trọ không có chữ `report` → AC-10
+- [x] Admin → 403 `PERMISSION_DENIED` dù giữ quyền; admin gửi `status` hay `listingId` sai vẫn 400; khách và token rác → 401 → AC-4
+- [x] Gỡ `report:read` khỏi loại `tenant`, đăng nhập lại (token mới) → 403 `PERMISSION_DENIED`; trả quyền và đăng nhập lại → 200 → AC-11
+- [x] Sau nhiều lần đọc, mã băm của toàn bảng `listing_reports` và số dòng `moderation_logs` không đổi (GET không ghi gì) → AC-4
+- [x] Chạy lại AC-3, AC-5, AC-7 với báo cáo vừa đóng: admin lọc `reporterId` và `listingId` thấy báo cáo mới `open` (`resolution: null`, `openReportCount` 1) trước báo cáo cũ `resolved` (đủ ba trường `resolution`, đúng admin); báo lại khi còn `open` → 409 và không thêm dòng; đóng báo cáo không ẩn tin (chi tiết công khai vẫn 200). AC-1 chạy lại ở ca đầu của bộ `check.js` (bảy trường). Các ca còn lại của AC-1 đến AC-9 chạy lại nguyên trong cùng lượt 57 ca → AC-1, AC-3, AC-5, AC-7, AC-15
+- [x] 300 lần `GET /me/reports` trong một phút (giới hạn thật, sáu đợt 50 cùng lúc) đều 200; lần 301 → 429 `RATE_LIMITED` kèm `Retry-After`; `GET /me/favorites` của cùng người vẫn 200 (mỗi route đếm riêng) → AC-12
+- [x] Hai điều khiển âm của spec cộng sáu điều khiển khác (xem dưới) đều đỏ đúng ca
+
+### Điều khiển âm của mốc 2 (mỗi điều khiển vá `dist`, bộ kiểm phải đỏ)
+
+- [x] Bỏ lọc `reporter_id` ở `findMyPage` → đỏ: danh sách của `m1`, phân trang, lọc, người này không thấy người kia, chủ trọ của tin
+- [x] Thêm luật hiển thị công khai (`listing: { deletedAt: null, status: 'visible' }`) → đỏ: tin ẩn hay xóa mềm biến mất khỏi danh sách (`total`, ca tin ẩn, ca phần tử đã đóng)
+- [x] Đảo thứ tự sang cũ nhất trước → đỏ: ca thứ tự, ca lọc, ca báo lại sau khi đóng
+- [x] Service bỏ rơi bộ lọc `status` → đỏ: ca lọc
+- [x] Service bỏ rơi bộ lọc `listingId` → đỏ: ca lọc, ca người này không thấy người kia, ca chủ trọ của tin, ca báo lại sau khi đóng
+- [x] `skip` luôn bằng 0 → đỏ: ca phân trang
+- [x] Phần tử của người báo lộ thêm trường `resolution` → đỏ: ca bảy trường, ca không lộ trường của admin, và cả ca `POST` (cùng một hàm dựng)
+- [x] Bỏ chặn admin ở riêng `GET /me/reports` → đỏ: ca admin 403
+- [x] Điều khiển cũ "bỏ kiểm admin" (đổi `if (user.accountType === 'admin')` thành `if (false)`) giờ đỏ ở cả hai ca: `POST` và `GET /me/reports`
+
+Ghi chú: bộ kiểm cũng chạy các ca của mốc 1 trong cùng lượt và tất cả vẫn qua, nên mốc 2 không làm hỏng điều gì của mốc 1. `EXPLAIN` của `GET /me/reports` không nằm trong spec (chỉ có `GET /moderation/listing-reports`) nên chưa đo. Chỉ mục `listing_reports_reporter_id_created_at_idx` được tạo ở mốc 1 đúng cho truy vấn này (`reporter_id`, rồi `created_at` và `id` giảm dần), nhưng tôi **chưa kiểm bằng `EXPLAIN`** là kế hoạch thật dùng nó; mỗi người bị giới hạn 10 báo cáo mỗi giờ nên số dòng của một người nhỏ.

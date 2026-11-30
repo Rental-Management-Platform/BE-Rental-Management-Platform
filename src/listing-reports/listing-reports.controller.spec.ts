@@ -79,8 +79,61 @@ describe('ListingReportsController.create: khai báo route (spec 0019 AC-1, AC-1
 		).toBe(1);
 	});
 
-	it('route người báo đầu tiên có đúng một handler ở mốc này: create', () => {
-		expect(handlerNames(ListingReportsController)).toEqual(['create']);
+	it('controller của người báo có đúng hai handler: create và listMine', () => {
+		expect(handlerNames(ListingReportsController)).toEqual([
+			'create',
+			'listMine',
+		]);
+	});
+});
+
+describe('ListingReportsController.listMine: khai báo route (spec 0019 AC-4, AC-11, AC-12)', () => {
+	const handler = handlerOf(ListingReportsController, 'listMine');
+	const access = readRouteAccess(new Reflector(), {
+		getHandler: () => handler,
+		getClass: () => ListingReportsController,
+	});
+
+	it('đúng một kiểu khai báo quyền: report:read', () => {
+		expect(access.declarationCount).toBe(1);
+		expect(access.declaration).toEqual({
+			kind: 'permissions',
+			required: ['report:read'],
+		});
+	});
+
+	it('thuộc nhóm publicRead có sẵn (300 lần mỗi phút theo IP), không phải reportWrite', () => {
+		expect(Reflect.getMetadata(RATE_LIMIT_GROUP_KEY, handler)).toBe(
+			'publicRead',
+		);
+	});
+
+	it('không có @FreshAuth(): route đọc theo quyền trong token', () => {
+		expect(access.freshAuth).toBe(false);
+	});
+
+	it('không đọc đăng nhập tùy chọn: khách phải bị 401', () => {
+		expect(access.optionalAuth).toBe(false);
+	});
+
+	it('trả Cache-Control: private, no-store vì nội dung riêng của từng người', () => {
+		expect(Reflect.getMetadata(HEADERS_METADATA, handler)).toEqual([
+			{ name: 'Cache-Control', value: 'private, no-store' },
+		]);
+	});
+
+	it('là GET me/reports, trả 200 mặc định, không đụng GET /listings/:slugCode hay các route me/ khác', () => {
+		expect(
+			Reflect.getMetadata(HTTP_CODE_METADATA, handler),
+		).toBeUndefined();
+		expect(Reflect.getMetadata('method', handler)).toBe(0);
+		expect(Reflect.getMetadata('path', handler)).toBe('me/reports');
+	});
+
+	it('không có interceptor chặn id: route không có tham số đường dẫn', () => {
+		expect(
+			Reflect.getMetadata(INTERCEPTORS_METADATA, handler),
+		).toBeUndefined();
 	});
 });
 

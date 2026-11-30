@@ -90,7 +90,7 @@ Mỗi tài khoản chỉ thuộc **một** loại, chọn lúc đăng ký và **
 | Đánh giá từng phòng: người tìm trọ đã được chủ trọ trả lời về chính tin đó viết, sửa, xóa một đánh giá phòng (số sao 1 đến 5, nhận xét tùy chọn); danh sách đánh giá của tin; điểm trung bình và số đánh giá của phòng trên chi tiết tin (`GET /listings/:id/reviews`, `GET`, `POST`, `PATCH`, `DELETE /listings/:id/review`, hai trường `reviewCount` và `ratingAverage` ở `GET /listings/:slugCode`). Admin tìm, ẩn và gỡ ẩn đánh giá phòng kèm lý do (`GET /moderation/listing-reviews`, `POST /moderation/listing-reviews/:id/hide` và `/unhide`) | Có (mới, 2026-11-09, mục 6.41) |
 | Thống kê cho chủ trọ: tin theo trạng thái và hạn mức, lượt xem và top tin, lượt lưu và người theo dõi, điểm đánh giá, chat, tiền đã chi, mỗi số theo kỳ kèm kỳ trước và phần trăm đổi, chuỗi theo ngày giờ Việt Nam (`GET /me/statistics`) | Có (mới, mục 6.42: mốc 1 ngày 2026-11-16, mốc 2 ngày 2026-11-18) |
 | Thống kê tổng quan cho admin: tài khoản theo loại và trạng thái kèm đăng ký mới, chủ trọ đang có gói, đang dùng thử và hết kỳ, tin theo trạng thái kèm số đang hiện công khai và tin mới theo phường, lượt xem, tương tác (chat, tin nhắn, đánh giá, theo dõi, lưu), những gì đang bị admin ẩn cần xử lý, mỗi số theo kỳ kèm kỳ trước và phần trăm đổi, chuỗi theo ngày giờ Việt Nam (`GET /statistics/overview`) | Có (mới, 2026-11-18, mục 6.43; đủ bảy khối từ mốc 2) |
-| Báo cáo tin có nội dung không phù hợp: người đã đăng nhập báo một tin đang hiện công khai bằng lý do chọn sẵn và ghi chú (`POST /listings/:id/reports`); admin xem danh sách có lọc, mở chi tiết và ghi nhận đã xử lý hay bác bỏ kèm lý do (`GET /moderation/listing-reports`, `GET /moderation/listing-reports/:id`, `POST /moderation/listing-reports/:id/resolve` và `/dismiss`). Báo cáo không tự ẩn tin | Có (mốc 1, 2026-11-30, mục 6.44). **Chưa có** `GET /me/reports` (người báo xem lại báo cáo của mình): mốc 2 |
+| Báo cáo tin có nội dung không phù hợp: người đã đăng nhập báo một tin đang hiện công khai bằng lý do chọn sẵn và ghi chú (`POST /listings/:id/reports`); admin xem danh sách có lọc, mở chi tiết và ghi nhận đã xử lý hay bác bỏ kèm lý do (`GET /moderation/listing-reports`, `GET /moderation/listing-reports/:id`, `POST /moderation/listing-reports/:id/resolve` và `/dismiss`); người báo xem lại báo cáo của mình và biết "đã báo tin này chưa" (`GET /me/reports`). Báo cáo không tự ẩn tin | Có (mới, 2026-11-30, mục 6.44; đủ hai mốc) |
 
 ---
 
@@ -321,6 +321,7 @@ Chỉ **sáu API đăng nhập và mật khẩu, các API ghi nhà trọ, tin, t
 | `GET /landlords/:id/listings` (công khai, tin đang hiện của chủ trọ) | 300 lần mỗi phút (bộ đếm riêng của API này, không chung với hồ sơ) | không | 1 phút |
 | `GET /landlords/:id/reviews` (công khai, danh sách đánh giá) và `GET /landlords/:id/review` (đánh giá của tôi, cần đăng nhập) | 300 lần mỗi phút **cho mỗi API** (hai API đếm riêng, theo IP) | không | 1 phút |
 | `GET /me/favorites` (tin đã lưu, cần đăng nhập) | 300 lần mỗi phút | không | 1 phút |
+| `GET /me/reports` (báo cáo của tôi, cần đăng nhập) | 300 lần mỗi phút (API này đếm riêng) | không | 1 phút |
 | `GET /listings/:slugCode` (công khai) | 300 lần mỗi phút | 60 lần mỗi phút, **chỉ khi request có access token hợp lệ** (khách không bị bộ đếm này, chỉ chịu giới hạn theo IP) | 1 phút |
 
 API của admin (kiểm duyệt tin, đánh giá và báo cáo tin, danh mục phường và tiện ích, tham số hệ thống, quản lý gói, quyền và khóa tài khoản) **không có giới hạn tần suất thêm**.
@@ -444,7 +445,7 @@ Bảng này gom **quyền mặc định** với **luật cố định trong code
 | Chat (mục 6.39): mở cuộc trò chuyện từ một tin, gửi tin, đọc tin, hộp thư, đếm và đánh dấu chưa đọc | Không (401) | Có: mở cuộc trò chuyện, nhắn, đọc, đánh dấu đã đọc | Trả lời, đọc và đánh dấu đã đọc cuộc trò chuyện của mình. **Mở** cuộc trò chuyện: mặc định 403 (admin cấp `conversation:create` thì được, nhưng với tin của chính mình là 409 `CANNOT_CHAT_WITH_SELF`) | **Luôn 403**, kể cả có quyền |
 | Đánh giá chủ trọ (mục 6.40): viết, sửa, xóa, xem đánh giá của mình | Không (401). Khách **đọc** được danh sách đánh giá | Có, **sau khi chủ trọ đã trả lời trong chat**; mỗi chủ trọ một đánh giá | Mặc định 403 (admin cấp `review:*` thì được, nhưng không tự đánh giá mình: 409 `CANNOT_REVIEW_SELF`) | **Luôn 403**, kể cả có quyền |
 | Đánh giá phòng (mục 6.41): viết, sửa, xóa, xem đánh giá của mình về một tin | Không (401). Khách **đọc** được danh sách đánh giá của tin | Có, **sau khi chủ trọ đã trả lời về chính tin đó trong chat**; mỗi tin một đánh giá | Mặc định 403 (admin cấp `review:*` thì được, nhưng không tự đánh giá phòng của mình: 409 `CANNOT_REVIEW_SELF`) | **Luôn 403**, kể cả có quyền |
-| Báo cáo tin (mục 6.44): gửi báo cáo một tin đang hiện công khai | Không (401) | Có (một báo cáo `open` mỗi tin; 10 lần mỗi giờ) | Có, **trừ tin của chính mình** (409 `CANNOT_REPORT_OWN_LISTING`) | **Luôn 403**, kể cả có quyền (admin ẩn tin thẳng được) |
+| Báo cáo tin (mục 6.44): gửi báo cáo một tin đang hiện công khai; xem lại báo cáo của mình (`GET /me/reports`) | Không (401) | Có (một báo cáo `open` mỗi tin; 10 lần mỗi giờ; chỉ thấy báo cáo của chính mình) | Có, **trừ tin của chính mình** (409 `CANNOT_REPORT_OWN_LISTING`); cũng chỉ thấy báo cáo do chính mình gửi | **Luôn 403**, kể cả có quyền (admin ẩn tin thẳng được, đọc bằng `/moderation/listing-reports`) |
 | Báo cáo tin: xem danh sách, mở chi tiết, đóng báo cáo (`/moderation/listing-reports`) | Không (401) | 403 | 403 (chủ trọ không có API nào thấy báo cáo về tin của mình) | Có (`report:moderate`, chỉ admin giữ) |
 | Nhà trọ (`/properties`) | Không (401) | Mặc định 403 | Có, **chỉ nhà trọ của mình** | Có quyền nhưng cũng chỉ nhà trọ của chính mình (thực tế không dùng) |
 | Tin của mình: đăng, sửa, ẩn, hiện, xóa, tải ảnh, `/me/listings` | Không (401) | Mặc định 403 | Có, **chỉ tin của mình**. Đăng và hiện lại còn phải trong hạn mức (`MEMBERSHIP_REQUIRED`, `LISTING_QUOTA_REACHED`) | Đăng tin: 403 `MEMBERSHIP_REQUIRED` (không có kỳ dùng thử). Sửa, xóa tin người khác: 403 `NOT_RESOURCE_OWNER` |
@@ -462,7 +463,7 @@ Sáu luật cố định đáng nhớ:
 - **Admin không dùng chat**: cả bảy API chat (6.39) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `conversation:*` và `message:create`. Chỉ hai bên của một cuộc trò chuyện đọc được nó; người ngoài nhận 404.
 - **Admin không viết, sửa, xóa hay xem đánh giá "của tôi"**: bốn API `/landlords/:id/review` (6.40) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `review:*`. Admin chỉ đọc danh sách công khai và ẩn, gỡ ẩn bằng `review:moderate`.
 - **Đánh giá phòng dùng chung bốn khóa `review:*` với đánh giá chủ trọ** (6.41): ai được viết đánh giá chủ trọ thì cũng được viết đánh giá phòng về mặt quyền; điều kiện chat khác nhau (chính tin này, hay bất kỳ tin nào của chủ trọ). Admin cũng bị 403 ở bốn API `/listings/:id/review`.
-- **Admin không báo cáo tin**: `POST /listings/:id/reports` (6.44) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `report:create`. Admin chỉ đọc và đóng báo cáo bằng bốn API `/moderation/listing-reports` (`report:moderate`, chỉ admin giữ). Chủ trọ của tin không có API nào để thấy báo cáo hay số báo cáo về tin của mình.
+- **Admin không báo cáo tin**: `POST /listings/:id/reports` và `GET /me/reports` (6.44) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `report:create` và `report:read`. Admin chỉ đọc và đóng báo cáo bằng bốn API `/moderation/listing-reports` (`report:moderate`, chỉ admin giữ). Chủ trọ của tin không có API nào để thấy báo cáo hay số báo cáo về tin của mình.
 
 ### Danh mục quyền hiện có
 
@@ -486,7 +487,7 @@ Sáu luật cố định đáng nhớ:
 | `message` | create | có | | có (mục 6.39). Admin giữ nhưng vẫn bị 403 |
 | `review` | read, create, update, delete, moderate | có | `moderate` | có (mục 6.40): `read`, `create`, `update`, `delete` cho bốn API của người viết, `moderate` cho ba API kiểm duyệt. Admin giữ cả năm nhưng bốn API của người viết vẫn 403. Bốn khóa của người viết cũng canh bốn API đánh giá phòng (6.41), và `moderate` cũng canh ba API kiểm duyệt đánh giá phòng (`/moderation/listing-reviews`, 6.41) |
 | `statistic` | read, report | có | `report` | có: `read` cho `GET /me/statistics` (mục 6.42; admin giữ nhưng vẫn bị 403 vì Service chỉ cho tài khoản `landlord`), `report` cho `GET /statistics/overview` (mục 6.43, chỉ admin). Từ 2026-11-18 token chủ trọ mới mang `statistic:read`, không còn gộp thành `statistic:manage`; token cũ vẫn mang `statistic:manage` và vẫn xem được màn hình của chủ trọ |
-| `report` | read, create, moderate | có | `moderate` | một phần (mục 6.44): `create` cho `POST /listings/:id/reports`; `moderate` cho bốn API `/moderation/listing-reports`; `read` dành cho `GET /me/reports` (**chưa có**, mốc 2). Mặc định `tenant` và `landlord` giữ `create` và `read`, không giữ `moderate`; cấp `moderate` hay `manage` cho loại khác admin là 400 `PERMISSION_ADMIN_ONLY`. Admin giữ cả ba nhưng `POST` của người báo vẫn 403 |
+| `report` | read, create, moderate | có | `moderate` | có (mục 6.44): `create` cho `POST /listings/:id/reports`; `read` cho `GET /me/reports`; `moderate` cho bốn API `/moderation/listing-reports`. Mặc định `tenant` và `landlord` giữ `create` và `read`, không giữ `moderate`; cấp `moderate` hay `manage` cho loại khác admin là 400 `PERMISSION_ADMIN_ONLY`. Admin giữ cả ba nhưng `POST` và `GET /me/reports` của người báo vẫn 403 |
 
 Danh mục chỉ có **17 module** của bản MVP (thêm `conversation` và `message` ngày 2026-11-05, `review` ngày 2026-11-07, `statistic` ngày 2026-11-16, `report` ngày 2026-11-30: module `report` từng bị gỡ ngày 2026-10-12 cùng báo cáo tin xấu, nay quay lại cùng tính năng báo cáo tin ở mục 6.44). Các module `contact`, `verification`, `boost`, `product`, `inspection`, `ad`, `expense`, `finance`, `dashboard`, `stats` và hai hành động `order:refund`, `order:gift` đã bị gỡ (xem nhật ký 2026-10-12). Khóa của chúng không còn hợp lệ: gửi lên `PATCH /account-types/:key` sẽ nhận 400 `PERMISSION_UNKNOWN`.
 
@@ -2676,20 +2677,19 @@ Cần nhớ:
 ### 6.44 Báo cáo tin có nội dung không phù hợp
 
 `POST /listings/:id/reports` · cần quyền `report:create`
+`GET /me/reports` · cần quyền `report:read`
 `GET /moderation/listing-reports` · cần quyền `report:moderate` (chỉ admin)
 `GET /moderation/listing-reports/:id` · cần quyền `report:moderate`
 `POST /moderation/listing-reports/:id/resolve` · cần quyền `report:moderate`
 `POST /moderation/listing-reports/:id/dismiss` · cần quyền `report:moderate`
 
-**Chưa có (mốc 2 của tính năng này, FE đừng dựng vội):** `GET /me/reports` để người báo xem lại báo cáo của mình và biết "mình đã báo tin này chưa". Hiện người báo chỉ nhận được báo cáo vừa gửi ở phản hồi của `POST`.
-
 Người đã đăng nhập (người tìm trọ hoặc chủ trọ) báo một **tin đang hiện công khai** bằng một lý do chọn sẵn và ghi chú tùy chọn. Admin xem danh sách báo cáo, mở từng báo cáo cùng tin bị báo, rồi ghi nhận kết quả là **đã xử lý** (`resolve`) hay **bác bỏ** (`dismiss`) kèm lý do. **Báo cáo chỉ để ghi nhận: nó không tự ẩn tin và cũng không tự đóng khi tin bị ẩn.** Admin ẩn tin bằng route có sẵn `POST /moderation/listings/:id/hide` (mục 6.29), rồi đóng báo cáo bằng một lần gọi khác. Mọi con số tính lúc đọc, không có việc chạy nền, **không có thông báo** cho ai (admin phải mở màn hình mới biết). Không có dữ liệu mẫu trong `seed:demo`: khi demo, FE tạo báo cáo bằng chính API này.
 
 **`:id` của `POST /listings/:id/reports` là UUID của tin**, lấy từ trường `id` của `GET /listings/:slugCode` (mục 6.20). Không phải `slug-mã` và không phải `code`: gửi `slug-mã` hay `code` nhận 400 `INVALID_ID`. **`:id` ở ba API của admin là id của BÁO CÁO** (trường `id` của danh sách admin), không phải id tin.
 
-Quyền: mặc định `tenant` và `landlord` cùng giữ `report:create` và `report:read`; `report:moderate` **chỉ admin giữ** (cấp cho loại khác, hay cấp `report:manage`, là 400 `PERMISSION_ADMIN_ONLY`). Admin chỉnh được hai khóa mặc định của hai loại. **Admin giữ mọi quyền nhưng `POST /listings/:id/reports` trả 403 `PERMISSION_DENIED` cho admin** (admin ẩn tin thẳng được, không cần báo). Token cấp trước ngày triển khai chưa có khóa `report:*`: người dùng và admin cần **refresh** (hoặc đăng nhập lại) mới dùng được các API này, trước đó nhận 403.
+Quyền: mặc định `tenant` và `landlord` cùng giữ `report:create` và `report:read`; `report:moderate` **chỉ admin giữ** (cấp cho loại khác, hay cấp `report:manage`, là 400 `PERMISSION_ADMIN_ONLY`). Admin chỉnh được hai khóa mặc định của hai loại. **Admin giữ mọi quyền nhưng `POST /listings/:id/reports` và `GET /me/reports` trả 403 `PERMISSION_DENIED` cho admin** (admin ẩn tin thẳng được, không cần báo; admin đọc bằng `GET /moderation/listing-reports`). Token cấp trước ngày triển khai chưa có khóa `report:*`: người dùng và admin cần **refresh** (hoặc đăng nhập lại) mới dùng được các API này, trước đó nhận 403.
 
-Cache: `POST` trả `Cache-Control: private, no-store`.
+Cache: `POST` và `GET /me/reports` trả `Cache-Control: private, no-store` (nội dung riêng của từng người).
 
 #### Gửi báo cáo
 
@@ -2741,6 +2741,52 @@ Phản hồi của người báo **không có email, số điện thoại, tên 
 Không trường hợp lỗi nào ghi dòng. Thứ tự kiểm lỗi: đăng nhập, quyền, đọc lại tài khoản, giới hạn tần suất, rồi `INVALID_ID` và `VALIDATION_FAILED`, rồi (admin: 403), tin hiện công khai (404), tự báo (409), trùng (409). Admin gửi `:id` hay body sai nhận 400 chứ không phải 403.
 
 **Mỗi người chỉ có tối đa một báo cáo `open` cho mỗi tin.** Khi admin đã đóng báo cáo (`resolved` hay `dismissed`) thì người đó báo lại được chính tin đó và ra một báo cáo mới. Báo cáo của người khác về cùng tin không ảnh hưởng. Người báo không rút lại hay sửa được báo cáo `open`.
+
+#### Báo cáo của tôi
+
+`GET /me/reports?page=&pageSize=&status=&listingId=` · cần quyền `report:read` (mặc định người tìm trọ và chủ trọ đều giữ)
+
+Người báo xem lại **báo cáo do chính mình gửi** và biết nó còn chờ hay đã được xử lý. **200 OK**: `{ items, total, page, pageSize }`, **mới nhất trước** (`createdAt` giảm dần, rồi `id` giảm dần). Mỗi phần tử có **đúng hình dạng của kết quả `POST`** (bảy trường: `id`, `reason`, `note`, `status`, `listing { id, code, slug, title }`, `createdAt`, `updatedAt`). Lọc tùy chọn: `status` (`open`, `resolved` hoặc `dismissed`) và `listingId` (UUID của tin, chính là `id` ở chi tiết công khai). Giá trị lọc sai, và **mọi tham số khác** (kể cả `reporterId` hay `reason`), là 400 `VALIDATION_FAILED`: người báo không đổi được bằng query.
+
+- **Chỉ báo cáo của chính người gọi.** Người báo này không đọc được báo cáo của người báo khác. **Chủ trọ cũng chỉ thấy báo cáo do chính họ gửi** (họ có thể báo tin của chủ trọ khác): không có API nào cho họ thấy báo cáo hay số báo cáo về tin của họ, kể cả khi họ gọi `?listingId=` với tin của mình (ra `total` 0).
+- **Biết "mình đã báo tin này chưa"**: gọi `GET /me/reports?listingId=<id của tin>&status=open`; `total` lớn hơn 0 là đã báo và đang chờ xử lý. Mở trang chi tiết tin thì gọi một lần khi người xem đã đăng nhập (không phải admin, không phải chủ tin).
+- **Trạng thái sau khi admin đóng.** `status` đổi sang `resolved` (đã xử lý) hay `dismissed` (bác bỏ) và `updatedAt` là lúc admin đóng. Người báo **không thấy** ghi chú của admin, tên hay id của admin, `resolution` hay người báo nào khác: phản hồi không có các trường đó. FE chỉ hiện nhãn trạng thái; nếu cần nói lý do thì viết chung ("quản trị viên đã xem xét"). Người báo có thể báo lại chính tin đó sau khi báo cáo cũ đã đóng, ra thêm một dòng mới: danh sách hiện cả hai.
+- **Tin đã ẩn hay đã xóa vẫn hiện.** Danh sách là hồ sơ của chính người báo, không áp luật "tin phải hiện công khai": báo cáo của tin đã bị ẩn hay xóa mềm vẫn có đủ `listing.id`, `code`, `slug`, `title`. Đừng dựng liên kết tới chi tiết công khai mà không xử lý 404 (tin đó có thể không mở được nữa). `listing.slug` tính lúc đọc từ tiêu đề, dùng đúng giá trị trả về.
+- **Admin gọi API này nhận 403 `PERMISSION_DENIED`** dù có quyền (admin đọc bằng `GET /moderation/listing-reports`); admin gửi query sai vẫn nhận 400 chứ không phải 403.
+- Khách 401. Token cấp trước ngày triển khai chưa có khóa `report:read`: người dùng cần refresh token mới gọi được, trước đó 403. API này đọc quyền từ token (không đọc lại tài khoản từ database như `POST`).
+- Giới hạn tần suất: nhóm đọc công khai, **300 lần mỗi phút theo IP**, quá thì 429 `RATE_LIMITED` kèm `Retry-After`. API này đếm riêng, không dính các API khác cùng nhóm.
+
+```json
+{
+  "items": [
+    {
+      "id": "0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8e21",
+      "reason": "scam",
+      "note": "Chủ trọ đòi chuyển cọc trước khi cho xem phòng.",
+      "status": "resolved",
+      "listing": {
+        "id": "0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8d09",
+        "code": "k7m2xq9a",
+        "slug": "phong-20m-gan-dh-bach-khoa",
+        "title": "Phòng 20m² gần ĐH Bách Khoa"
+      },
+      "createdAt": "2026-11-30T03:10:00.000Z",
+      "updatedAt": "2026-11-30T04:05:00.000Z"
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "pageSize": 20
+}
+```
+
+| Lỗi | Khi nào |
+|---|---|
+| 401 `TOKEN_MISSING`, 403 `PERMISSION_DENIED` | Chưa đăng nhập; không có `report:read` trong token; **là admin** |
+| 400 `VALIDATION_FAILED` | `status` lạ (kể cả viết hoa hay rỗng), `listingId` không phải UUID (ví dụ `slug-mã`), `page` hay `pageSize` ngoài biên, tham số lạ (`errors[].field` là tên tham số) |
+| 429 `RATE_LIMITED` | Quá 300 lần mỗi phút theo IP, kèm `Retry-After` |
+
+API này **không ghi gì** và không đổi dòng nào.
 
 #### Danh sách báo cáo của admin
 
@@ -2809,7 +2855,7 @@ Hai admin đóng cùng một báo cáo cùng lúc (một `resolve`, một `dismi
 
 1. **Hai loại `:id`.** `POST /listings/:id/reports` nhận **id của tin** (`id` của chi tiết công khai, giữ lại từ lần gọi `GET /listings/:slugCode`). Ba API của admin nhận **id của báo cáo**.
 2. **Chỉ hiện nút "Báo cáo tin" khi** đã đăng nhập, `permissions` có `report:create`, `user.accountType` không phải `admin` và người xem không phải chủ của tin (`409 CANNOT_REPORT_OWN_LISTING`). Khách bấm thì dẫn tới đăng nhập.
-3. **Biết "mình đã báo tin này chưa"**: sau khi có `GET /me/reports` (mốc 2) thì gọi `GET /me/reports?listingId=...&status=open`. Cho tới lúc đó, coi `409 LISTING_REPORT_ALREADY_OPEN` là tín hiệu "bạn đã báo cáo tin này, đang chờ xử lý" và đổi nút thành trạng thái đã báo.
+3. **Biết "mình đã báo tin này chưa"**: gọi `GET /me/reports?listingId=...&status=open` khi mở trang chi tiết tin (người xem đã đăng nhập, không phải admin, không phải chủ tin). `total` lớn hơn 0 thì đổi nút thành "Đã báo cáo, đang chờ xử lý". `409 LISTING_REPORT_ALREADY_OPEN` ở `POST` vẫn là tín hiệu cùng nghĩa nếu người dùng bấm trước khi kịp tải.
 4. **Bấm đúp**: khóa nút trong lúc gửi. Dù vậy, hệ thống bảo đảm đúng một báo cáo `open` cho mỗi cặp (người, tin).
 5. **Escape `note` và ghi chú của admin**: đều là chữ thô, backend không lọc HTML hay liên kết.
 6. **Màn hình admin đặt nút "Ẩn tin" cạnh nút "Đóng báo cáo"** nhưng là **hai lần gọi riêng**: `POST /moderation/listings/:id/hide` (mục 6.29, `:id` là `listing.id`) rồi `resolve`. Ẩn tin không tự đóng báo cáo, đóng báo cáo không tự ẩn tin: admin có thể quên một trong hai, nên hiển thị `listing.status` ngay trên dòng báo cáo. Một tin có N báo cáo thì đóng N lần: dùng `openReportCount` và bộ lọc `listingId` để đỡ.
@@ -2980,7 +3026,8 @@ Mẹo khi demo:
 1. **Nút "Báo cáo tin"** ở trang chi tiết tin (6.20): hiện khi người xem đã đăng nhập, `permissions` có `report:create`, `user.accountType` không phải `admin` và người xem không phải chủ của tin. Khách bấm thì dẫn tới đăng nhập; admin và chủ tin không thấy nút.
 2. **Hộp báo cáo**: một ô chọn trong năm lý do (`false_info`, `scam`, `unavailable`, `inappropriate`, `other`, nhãn tiếng Việt do FE đặt) và một ô ghi chú tối đa 500 ký tự, **bắt buộc khi chọn "Khác"** (`other`). Gọi `POST /listings/:id/reports` với `:id` là **`id` của tin** (giữ từ `GET /listings/:slugCode`, không phải `slug-mã`). Khóa nút trong lúc gửi.
 3. **Kết quả**: 201 thì đổi nút thành "Đã báo cáo, đang chờ xử lý" và cảm ơn; 409 `LISTING_REPORT_ALREADY_OPEN` thì cũng đổi thành trạng thái đó; 404 `LISTING_NOT_FOUND` thì báo "tin không còn" và tải lại; 429 thì khóa nút theo cột "Bị chặn trong" (mục 3); 400 thì hiện lỗi dưới ô `reason` hoặc `note` theo `errors[].field`.
-4. **Chưa có** màn hình "báo cáo của tôi" và chưa biết được "mình đã báo tin này chưa" từ lúc mở trang: cả hai chờ `GET /me/reports` ở mốc 2 (mục 6.44).
+4. **Biết "mình đã báo tin này chưa" ngay lúc mở trang**: khi người xem đủ điều kiện hiện nút (mục 1), gọi `GET /me/reports?listingId=<id của tin>&status=open`; `total` lớn hơn 0 thì hiện sẵn "Đã báo cáo, đang chờ xử lý" thay vì nút.
+5. **Màn hình "Báo cáo của tôi"**: `GET /me/reports` (phân trang, mới nhất trước), mỗi dòng hiện tiêu đề tin (`listing.title`), nhãn lý do, ghi chú của mình, ngày gửi và nhãn trạng thái: `open` "Đang chờ xử lý", `resolved` "Đã xử lý", `dismissed` "Đã bác bỏ" (nhãn do FE đặt). Có thể lọc bằng `status`. **Không có ghi chú hay tên của admin** để hiện. Tin đã ẩn hay đã xóa vẫn có dòng ở đây: bấm vào tin thì xử lý 404 ("tin không còn hiển thị"). Admin không thấy màn hình này (API trả 403).
 
 ### Hiển thị theo quyền
 
@@ -3131,7 +3178,7 @@ Mẹo khi demo:
 - **Chat** (6.39) **không có kênh đẩy**: FE hỏi lại vài giây một lần, mỗi người đang mở trang tốn vài request mỗi phút, và bộ đếm giới hạn (120 lần mỗi phút cho mỗi API đọc) nằm trong bộ nhớ nên mất khi backend khởi động lại. **Không có email hay thông báo**: chủ trọ chỉ biết có tin khi mở trang. Đếm chưa đọc chỉ là phép trừ theo mốc: gửi tin dời mốc đã đọc của chính người gửi tới tin cuối, nên một tin của bên kia chưa kịp xem sẽ được tính là đã đọc nếu mình gửi tin từ một tab khác; chưa có "đã xem" cho bên kia. **Không sửa, không xóa, không báo cáo, không chặn người**; một tin xấu ở lại mãi, admin không xem được cuộc trò chuyện để điều tra, chỉ khóa được tài khoản. Cuộc trò chuyện sống tiếp dù tin bị admin ẩn vì vi phạm, cho tới khi tài khoản chủ trọ bị khóa. Nội dung là chữ thô: FE phải escape. Tin nhắn lưu mãi, chưa có chính sách giữ hay xóa. Một người hỏi ba tin của cùng một chủ trọ ra ba cuộc trò chuyện riêng. Không chống gửi trùng khi bấm đúp (mỗi lần gửi là một tin): FE khóa nút trong lúc gửi.
 - **Đánh giá chủ trọ** (6.40): chat chỉ là bằng chứng đã liên hệ, **không phải đã ở trọ**. Một chủ trọ có thể tự lập tài khoản người tìm trọ, nhắn cho chính mình, tự trả lời rồi chấm 5 sao (số điện thoại chỉ bắt buộc duy nhất với tài khoản chủ trọ); chưa có biện pháp chống, nên điểm trung bình chưa phải số tin cậy tuyệt đối. Chưa có số đánh giá tối thiểu trước khi hiện điểm, nên một đánh giá duy nhất là cả điểm trung bình (FE hiện kèm `reviewCount`). **Tên người viết hiện công khai** cạnh nhận xét (không có lựa chọn ẩn danh), có thể bị trả đũa. Xóa là xóa hẳn dòng: người viết xóa một đánh giá đang bị ẩn thì admin mất luôn nội dung (nhật ký chỉ còn lý do). Đánh giá đang bị ẩn không sửa được nên muốn sửa lỗi chỉ có cách xóa rồi viết lại. Chủ trọ bị khóa thì người viết cũng chưa xóa được đánh giá của mình cho tới khi mở khóa. Nhận xét là chữ thô: FE phải escape. **Chưa có**: chủ trọ trả lời đánh giá, nút báo cáo đánh giá, phân bố số sao, lọc hay sắp theo sao, ảnh trong đánh giá, bình chọn "hữu ích", đánh giá riêng cho từng nhà trọ, tìm theo chữ trong nhận xét cho admin, thông báo khi có đánh giá mới (cần việc nền). Đo thật trên 50 nghìn đánh giá giả lập, một chủ trọ có 5 nghìn: trang đầu của danh sách 0,06 mili giây, trang cuối 3,6 mili giây, đếm 2,3 mili giây, hai con số của hồ sơ 2,1 mili giây (trung vị); không chỉnh vì là bản demo.
 - **Đánh giá từng phòng** (6.41): cũng chỉ dựa vào chat nên chỉ là bằng chứng đã liên hệ về tin đó, không phải đã ở phòng đó; một chủ trọ có thể tự lập tài khoản người tìm trọ, nhắn về chính tin của mình, tự trả lời rồi chấm 5 sao, chưa có biện pháp chống. Chưa có số đánh giá tối thiểu trước khi hiện điểm. **Tin là đơn vị được đánh giá**: chủ trọ đăng lại cùng một căn phòng thành tin mới thì đánh giá cũ ở lại với tin cũ và tin mới bắt đầu từ 0. **Điểm phòng chỉ có ở chi tiết tin**: bốn danh sách thẻ tin chưa có sao. Tin không hiện công khai thì người viết cũng không đọc, sửa hay xóa được đánh giá của mình cho tới khi tin hiện lại. Dùng chung khóa quyền `review:*` với đánh giá chủ trọ nên không bật tắt riêng được. Tên người viết hiện công khai, nội dung là chữ thô (FE escape).
-- **Báo cáo tin** (6.44): không có thông báo cho ai cả (admin phải mở màn hình mới biết; người báo chưa có API xem lại, chờ mốc 2; chủ trọ không biết tin mình bị báo), nên tin vi phạm vẫn hiện nếu admin không xem. Không lưu bản chụp nội dung tin lúc bị báo: chủ trọ sửa tin sau khi bị báo thì admin chỉ thấy bản hiện tại, và `listing.updatedAt` cũng đổi khi tin bị ẩn hay gỡ ẩn nên chỉ là tín hiệu thô. Báo cáo và việc ẩn tin là hai thao tác riêng, admin có thể ẩn mà quên đóng hoặc ngược lại; một tin có N báo cáo thì đóng N lần, chưa có đóng hàng loạt. Chủ trọ cũng báo cáo được, nên một chủ trọ có thể báo tin của đối thủ: chỉ có giới hạn 10 lần mỗi giờ, báo cáo đã bác bỏ vẫn cho báo lại, chưa có điểm uy tín của người báo (admin có bộ lọc `reporterId` để nhận ra người báo bừa). Người báo không rút lại hay sửa được báo cáo `open`; báo cáo mà admin không đóng giữ cặp (người, tin) ở 409 cho tới khi đóng. Sau khi admin ẩn tin, ảnh của tin không còn xem được ở `/media/public` nên màn hình báo cáo chỉ còn tiêu đề và mô tả. Lọc `listingId` trên mọi trạng thái không có chỉ mục riêng, và danh sách admin đọc thêm ba lần (số đếm, lý do ẩn, kết quả đóng): chấp nhận ở bản demo. `note` và ghi chú của admin là chữ thô, backend không lọc HTML hay liên kết. Token cấp trước ngày triển khai chưa có khóa `report:*` cho tới lần refresh kế tiếp. **Chưa có**: `GET /me/reports` (mốc 2), bản chụp nội dung tin, thông báo, rút lại báo cáo, đóng hàng loạt, tự ẩn tin khi đủ N người báo, báo cáo đánh giá, tin nhắn hay người dùng, điểm uy tín của người báo, tham số `sort`.
+- **Báo cáo tin** (6.44): không có thông báo cho ai cả (admin phải mở màn hình mới biết; người báo phải gọi lại `GET /me/reports` mới biết báo cáo đã đóng chưa; chủ trọ không biết tin mình bị báo), nên tin vi phạm vẫn hiện nếu admin không xem. Không lưu bản chụp nội dung tin lúc bị báo: chủ trọ sửa tin sau khi bị báo thì admin chỉ thấy bản hiện tại, và `listing.updatedAt` cũng đổi khi tin bị ẩn hay gỡ ẩn nên chỉ là tín hiệu thô. Báo cáo và việc ẩn tin là hai thao tác riêng, admin có thể ẩn mà quên đóng hoặc ngược lại; một tin có N báo cáo thì đóng N lần, chưa có đóng hàng loạt. Chủ trọ cũng báo cáo được, nên một chủ trọ có thể báo tin của đối thủ: chỉ có giới hạn 10 lần mỗi giờ, báo cáo đã bác bỏ vẫn cho báo lại, chưa có điểm uy tín của người báo (admin có bộ lọc `reporterId` để nhận ra người báo bừa). Người báo không rút lại hay sửa được báo cáo `open`; báo cáo mà admin không đóng giữ cặp (người, tin) ở 409 cho tới khi đóng. Sau khi admin ẩn tin, ảnh của tin không còn xem được ở `/media/public` nên màn hình báo cáo chỉ còn tiêu đề và mô tả. Lọc `listingId` trên mọi trạng thái không có chỉ mục riêng, và danh sách admin đọc thêm ba lần (số đếm, lý do ẩn, kết quả đóng): chấp nhận ở bản demo. `note` và ghi chú của admin là chữ thô, backend không lọc HTML hay liên kết. Token cấp trước ngày triển khai chưa có khóa `report:*` cho tới lần refresh kế tiếp. **Chưa có**: bản chụp nội dung tin, thông báo, rút lại báo cáo, đóng hàng loạt, tự ẩn tin khi đủ N người báo, báo cáo đánh giá, tin nhắn hay người dùng, điểm uy tín của người báo, tham số `sort`.
 - **Chưa có kháng nghị** khi bị ẩn tin: chủ trọ sửa tin xong vẫn phải liên hệ admin ngoài hệ thống.
 - **Lịch sử kiểm duyệt chưa có API đọc.** Mỗi lần ẩn hoặc gỡ ẩn tin ghi một dòng vào bảng `moderation_logs`, nhưng ra ngoài chỉ có `moderationReason` (lý do ẩn gần nhất) trong API tin. Lý do gỡ ẩn và các lần ẩn cũ chỉ xem được trong cơ sở dữ liệu.
 - **Đổi tên phường dựng lại từ khóa từng tin một** trong một giao dịch, nên phường có hàng chục nghìn tin sẽ đổi tên chậm. Một tin đang được đăng đúng lúc phường đổi tên có thể mang tên phường cũ trong từ khóa tìm kiếm cho tới lần sửa tin kế tiếp (hiển thị `fullAddress` vẫn đúng vì ghép lúc đọc). Chấp nhận ở bản demo.
@@ -3162,7 +3209,7 @@ Tính đến 2026-10-22 **không còn tính năng nào đã lên kế hoạch m�
 
 **Đã bỏ khỏi kế hoạch (2026-10-11), FE đừng làm màn hình cho các phần này:** duyệt tin trước khi hiển thị, thanh toán qua VNPay, xác thực chủ trọ bằng giấy tờ, liên hệ chủ trọ có giới hạn mỗi ngày, đẩy tin và tin nổi bật, kiểm tra tại chỗ, quảng cáo, báo cáo thu chi và dashboard, tìm quanh địa điểm mốc, đổi loại tài khoản.
 
-**Báo cáo tin xấu đã quay lại kế hoạch (2026-11-30)** và có ở mục 6.44 (mốc 1: gửi báo cáo, admin xem và đóng). Còn thiếu mốc 2: `GET /me/reports` để người báo xem lại báo cáo của mình.
+**Báo cáo tin xấu đã quay lại kế hoạch (2026-11-30)** và có ở mục 6.44 (gửi báo cáo, admin xem và đóng, người báo xem lại báo cáo của mình ở `GET /me/reports`).
 
 **Một ngoại lệ nhỏ (2026-10-21):** admin đã có hai API đọc để kiểm tra tiền của thanh toán thử: danh sách đơn của mọi chủ trọ (mục 6.37) và thống kê doanh thu theo gói, theo ngày hoặc tháng (mục 6.38). Đó chỉ là dữ liệu thô: **vẫn không có** dashboard dựng sẵn, biểu đồ, xuất file, báo cáo thu chi; FE tự vẽ nếu cần. (Thống kê cho chủ trọ đã quay lại kế hoạch ngày 2026-11-16 và có ở mục 6.42.)
 
@@ -3174,6 +3221,17 @@ Tính đến 2026-10-22 **không còn tính năng nào đã lên kế hoạch m�
 
 Mới nhất ở trên cùng. Mục nào **phá vỡ** cách FE đang gọi sẽ ghi rõ "ĐỔI KHÁC VỚI TRƯỚC".
 
+### 2026-11-30 · Báo cáo tin: người báo xem lại báo cáo của mình (mốc 2 của báo cáo tin; báo cáo tin xong cả hai mốc)
+
+- **Một API mới** (mục 6.44): `GET /me/reports?page=&pageSize=&status=&listingId=` cần `report:read` (mặc định người tìm trọ và chủ trọ đều giữ, quyền này đã có từ mốc 1 nên **không cần refresh token thêm** nếu đã refresh sau mốc 1). Trả **200** `{ items, total, page, pageSize }`, **mới nhất trước**, chỉ báo cáo do **chính người gọi** gửi. Mỗi phần tử đúng hình dạng kết quả của `POST /listings/:id/reports` (bảy trường, `listing { id, code, slug, title }`), nên dùng chung một kiểu `MyListingReport`. `status` và `listingId` lọc tùy chọn; giá trị sai và tham số lạ (kể cả `reporterId`) là 400 `VALIDATION_FAILED`.
+- **Biết "mình đã báo tin này chưa"** bằng `GET /me/reports?listingId=<id của tin>&status=open`: `total` lớn hơn 0 là đã báo và đang chờ xử lý.
+- **Người báo không thấy ghi chú của admin**: phần tử không có `resolution`, tên hay id của admin, người báo nào khác hay thông tin chủ trọ. Báo cáo đã đóng chỉ đổi `status` (`resolved` hay `dismissed`) và `updatedAt` (lúc admin đóng). **Chủ trọ của tin chỉ thấy báo cáo do chính họ gửi**: không có API nào cho họ thấy báo cáo hay số báo cáo về tin của mình.
+- **Tin đã ẩn hay đã xóa mềm vẫn hiện** trong danh sách này (là hồ sơ của chính người báo), nên bấm vào tin phải xử lý 404.
+- **Admin gọi nhận 403 `PERMISSION_DENIED`** dù có quyền; khách 401. Giới hạn **300 lần mỗi phút theo IP** (nhóm đọc công khai, API này đếm riêng), kèm `Cache-Control: private, no-store`.
+- **ĐỔI KHÁC VỚI TRƯỚC**: không đổi API nào đang chạy, chỉ thêm. Không migration mới, không đổi `GET /permissions`.
+- **Cần làm từ phía backend dev**: không có (mốc 1 đã có migration; nếu chưa chạy thì chạy `npm run migration:deploy`).
+- **Cần làm từ phía FE**: hiện sẵn "Đã báo cáo, đang chờ xử lý" ở chi tiết tin bằng `?listingId=...&status=open`; dựng màn hình "Báo cáo của tôi" (mục "Báo cáo tin" ở phần màn hình).
+
 ### 2026-11-30 · Báo cáo tin có nội dung không phù hợp: gửi báo cáo, admin xem và đóng (mốc 1 của báo cáo tin)
 
 - **Bốn nhóm API mới** (mục 6.44). Người đã đăng nhập, **không phải admin**, có `report:create` (mặc định cả người tìm trọ lẫn chủ trọ) gọi `POST /listings/:id/reports` với body `{ "reason", "note"? }`: `reason` là một trong `false_info`, `scam`, `unavailable`, `inappropriate`, `other`; `note` tùy chọn, 1 đến 500 ký tự, **bắt buộc khi `reason` là `other`**. Trả **201** báo cáo của mình (bảy trường, `status` là `open`). **`:id` là UUID của tin** (trường `id` của chi tiết công khai), không phải `slug-mã`. Admin có ba API đọc và ghi cần `report:moderate` (chỉ admin giữ): `GET /moderation/listing-reports` (phân trang, lọc `status`, `reason`, `listingId`, `reporterId`), `GET /moderation/listing-reports/:id` (thêm `listing.description`), `POST /moderation/listing-reports/:id/resolve` và `/dismiss` (body `{ "reason" }` bắt buộc, trả **200** phần tử chi tiết). **`:id` của ba API admin là id của báo cáo.**
@@ -3183,7 +3241,7 @@ Mới nhất ở trên cùng. Mục nào **phá vỡ** cách FE đang gọi sẽ
 - **Bốn mã lỗi mới**: `LISTING_REPORT_NOT_FOUND` (404), `LISTING_REPORT_ALREADY_OPEN` (409), `LISTING_REPORT_STATE_INVALID` (409), `CANNOT_REPORT_OWN_LISTING` (409). Một nhóm giới hạn mới `reportWrite` (10 mỗi giờ theo người dùng). Bốn API của admin không có giới hạn thêm.
 - **ĐỔI KHÁC VỚI TRƯỚC (chỉ thêm, không bớt)**: danh mục quyền từ 16 lên **17 module** (`GET /permissions` thêm module `report` với `read`, `create`, `moderate`; `moderate` chỉ admin giữ); mặc định `tenant` từ 15 lên 17 quyền và `landlord` từ 18 lên 20 quyền (thêm `report:create` và `report:read`). Hợp đồng các API đang chạy **không đổi trường nào**.
 - **Cần làm từ phía backend dev**: chạy `npm run migration:deploy` (bảng `listing_reports` và quyền mặc định). Không có dữ liệu mẫu trong `seed:demo` (FE tự tạo báo cáo bằng API khi demo); `seed:demo -- --reset` đã xóa được báo cáo dính vào dữ liệu demo.
-- **Cần làm từ phía FE**: **người dùng và admin phải refresh token** (hoặc đăng nhập lại) mới có khóa `report:*`, trước đó `POST` và các API admin nhận 403. Escape `note` và ghi chú của admin (chữ thô). **Chưa có** `GET /me/reports`: người báo chưa xem lại được báo cáo của mình; mốc 2 sẽ thêm.
+- **Cần làm từ phía FE**: **người dùng và admin phải refresh token** (hoặc đăng nhập lại) mới có khóa `report:*`, trước đó `POST` và các API admin nhận 403. Escape `note` và ghi chú của admin (chữ thô). Lúc đó `GET /me/reports` (người báo xem lại báo cáo của mình) chưa có; mốc 2 đã thêm ở mục ngay trên.
 
 ### 2026-11-18 · Thống kê tổng quan cho admin: tương tác, việc cần xử lý và chuỗi đủ mười cột (mốc 2 của thống kê tổng quan admin; phần thống kê tổng quan admin xong)
 
@@ -3799,11 +3857,12 @@ Admin gọi cả bốn API này luôn nhận 403 `PERMISSION_DENIED` dù có quy
 
 ### A.12 Báo cáo tin (người báo)
 
-Admin gọi API này luôn nhận 403 `PERMISSION_DENIED` dù có quyền. Bốn API của admin nằm ở A.8. `:id` là **UUID của tin**, không phải `slug-mã`. `GET /me/reports` (người báo xem lại báo cáo của mình) **chưa có**, thuộc mốc 2. Giới hạn tính theo người dùng đang đăng nhập; mọi lần gọi đều tính, kể cả lần bị 400 hay 409.
+Admin gọi hai API này luôn nhận 403 `PERMISSION_DENIED` dù có quyền. Bốn API của admin nằm ở A.8. `:id` của `POST` là **UUID của tin**, không phải `slug-mã`. Giới hạn của `POST` tính theo người dùng đang đăng nhập; mọi lần gọi đều tính, kể cả lần bị 400 hay 409. `GET /me/reports` tính theo IP, quyền lấy từ token.
 
 | API | Cần | Giới hạn | OK | Mục |
 |---|---|---|---|---|
 | `POST /listings/:id/reports` | `report:create`, đọc lại DB | 10 mỗi giờ | 201 | 6.44 |
+| `GET /me/reports` | `report:read` | 300 mỗi phút theo IP | 200 | 6.44 |
 
 ---
 
@@ -3986,7 +4045,7 @@ interface AdminListingReview { // GET /moderation/listing-reviews, kết quả c
 // ---------- Báo cáo tin (6.44) ----------
 type ListingReportReason = 'false_info' | 'scam' | 'unavailable' | 'inappropriate' | 'other';
 type ListingReportStatus = 'open' | 'resolved' | 'dismissed';
-interface MyListingReport { // kết quả của POST /listings/:id/reports (:id là UUID của tin); không có người báo hay resolution
+interface MyListingReport { // kết quả của POST /listings/:id/reports (:id là UUID của tin) và phần tử của GET /me/reports (Page<MyListingReport>); không có người báo, resolution hay ghi chú của admin
   id: Uuid; reason: ListingReportReason; note: string | null; status: ListingReportStatus;
   listing: { id: Uuid; code: string; slug: string; title: string }; // slug tính từ tiêu đề lúc đọc, dùng đúng giá trị trả về
   createdAt: IsoDateTime; updatedAt: IsoDateTime;
@@ -4214,6 +4273,7 @@ Dùng để dựng kiểm tra ở FE cho khớp backend, **nhằm báo lỗi s�
 | `:id` của `POST /listings/:id/reports` | UUID của tin (trường `id` của chi tiết công khai); `slug-mã` hay `code` là 400 `INVALID_ID`. `INVALID_ID` đến trước `VALIDATION_FAILED` khi cả hai cùng sai |
 | `reason` (gửi báo cáo) | Bắt buộc, đúng một trong `false_info`, `scam`, `unavailable`, `inappropriate`, `other` (phân biệt hoa thường) |
 | `note` (gửi báo cáo) | Tùy chọn: vắng hoặc `null` là không có ghi chú. Đã là chuỗi thì bỏ khoảng trắng hai đầu, 1 đến 500 ký tự Unicode sau khi bỏ, không chứa ký tự NUL; rỗng hay toàn khoảng trắng bị từ chối. **Bắt buộc khi `reason` là `other`**. Không nhận `reporterId`, `listingId`, `status` hay trường lạ |
+| `GET /me/reports` | `page`, `pageSize` như mục chung; `status` (`open`, `resolved` hoặc `dismissed`) và `listingId` (UUID của tin, không phải `slug-mã`), tùy chọn; không nhận tham số khác (kể cả `reporterId`, `reason`): người báo luôn là người trong token |
 | `GET /moderation/listing-reports` | `page`, `pageSize` như mục chung; `status` (`open`, `resolved` hoặc `dismissed`), `reason` (một trong năm mã), `listingId` (UUID), `reporterId` (UUID), tùy chọn; không nhận tham số khác |
 | `:id` của `GET /moderation/listing-reports/:id`, `resolve`, `dismiss` | Id của báo cáo (UUID), 400 `INVALID_ID` nếu không phải UUID |
 | `reason` (`resolve`, `dismiss`) | Ghi chú của admin, bắt buộc, 1 đến 500 ký tự sau khi cắt (cùng luật với `reason` của kiểm duyệt tin và đánh giá) |
