@@ -43,6 +43,18 @@ const STATISTIC = join(
 	'migration.sql',
 );
 
+const REPORTS = join(
+	MIGRATIONS,
+	'20261130090000_listing_reports',
+	'migration.sql',
+);
+
+/**
+ * Module mà migration dọn gỡ khỏi MVP nhưng một tính năng sau đã đưa lại cùng migration thêm khóa của chính nó, chạy sau
+ * migration dọn: `report` (báo cáo tin, spec 0019). Các test về "khóa đã gỡ" bỏ qua những module này.
+ */
+const READDED_AFTER_CLEANUP = ['report'];
+
 function quoted(list: string | undefined): string[] {
 	return [...(list ?? '').matchAll(/'([^']+)'/g)].map((key) => key[1] ?? '');
 }
@@ -90,7 +102,11 @@ function readStatisticAdded(): Record<string, string[]> {
 	return readAdded(STATISTIC);
 }
 
-/** Quyền mặc định thực tế sau khi áp migration đầu và migration dọn (chưa tính chat, đánh giá và thống kê). */
+function readReportsAdded(): Record<string, string[]> {
+	return readAdded(REPORTS);
+}
+
+/** Quyền mặc định thực tế sau khi áp migration đầu và migration dọn (chưa tính chat, đánh giá, thống kê và báo cáo tin). */
 function effectiveDefaults(inserted: string[]): string[] {
 	const { modules, keys } = readRemoved();
 	return inserted.filter(
@@ -99,13 +115,14 @@ function effectiveDefaults(inserted: string[]): string[] {
 	);
 }
 
-/** Quyền mặc định thực tế sau khi áp cả năm migration. */
+/** Quyền mặc định thực tế sau khi áp cả sáu migration. */
 function currentDefaults(role: string, inserted: string[]): string[] {
 	return [
 		...effectiveDefaults(inserted),
 		...(readChatAdded()[role] ?? []),
 		...(readReviewsAdded()[role] ?? []),
 		...(readStatisticAdded()[role] ?? []),
+		...(readReportsAdded()[role] ?? []),
 	];
 }
 
@@ -126,9 +143,10 @@ describe('quyền mặc định trong các migration', () => {
 		expect(keys.length).toBeGreaterThan(0);
 	});
 
-	it('khóa bị gỡ không còn là khóa hợp lệ trong danh mục', () => {
+	it('khóa bị gỡ không còn là khóa hợp lệ trong danh mục, trừ module một tính năng sau đã đưa lại bằng migration của chính nó', () => {
 		const { modules, keys } = readRemoved();
 		for (const module of modules) {
+			if (READDED_AFTER_CLEANUP.includes(module)) continue;
 			expect(isPermissionKey(`${module}:read`)).toBe(false);
 		}
 		for (const key of keys) expect(isPermissionKey(key)).toBe(false);
@@ -162,6 +180,7 @@ describe('quyền mặc định trong các migration', () => {
 			readChatAdded(),
 			readReviewsAdded(),
 			readStatisticAdded(),
+			readReportsAdded(),
 		]) {
 			for (const [role, keys] of [
 				['landlord', landlord],
@@ -197,6 +216,8 @@ describe('quyền mặc định trong các migration', () => {
 				'conversation:update',
 				'message:create',
 				'statistic:read',
+				'report:create',
+				'report:read',
 			].sort(),
 		);
 		expect(currentDefaults('tenant', tenant ?? []).sort()).toEqual(
@@ -216,8 +237,84 @@ describe('quyền mặc định trong các migration', () => {
 				'review:create',
 				'review:update',
 				'review:delete',
+				'report:create',
+				'report:read',
 			].sort(),
 		);
+	});
+
+	describe('migration báo cáo tin (spec 0019 AC-11, AC-13)', () => {
+		it('đụng cả landlord và tenant, mỗi loại đúng một câu UPDATE', () => {
+			expect(Object.keys(readReportsAdded()).sort()).toEqual([
+				'landlord',
+				'tenant',
+			]);
+			const sql = readFileSync(REPORTS, 'utf8');
+			expect(sql.match(/UPDATE "account_types"/g)).toHaveLength(2);
+		});
+
+		it('mỗi loại được thêm đúng hai khóa report:create và report:read, không có report:moderate hay report:manage (chỉ admin giữ)', () => {
+			const added = readReportsAdded();
+			for (const role of ['landlord', 'tenant']) {
+				expect([...(added[role] ?? [])].sort()).toEqual([
+					'report:create',
+					'report:read',
+				]);
+				expect(added[role]).not.toContain('report:moderate');
+				expect(added[role]).not.toContain('report:manage');
+			}
+		});
+
+		it('chỉ thêm khóa còn thiếu nên chạy lại không thêm trùng', () => {
+			const sql = readFileSync(REPORTS, 'utf8');
+			expect(sql.match(/WHERE k <> ALL \("permissions"\)/g)).toHaveLength(
+				2,
+			);
+		});
+
+		it('chạy sau migration dọn, chat, đánh giá và thống kê: migration dọn gỡ chính module `report` khỏi MVP, nên nếu chạy trước thì hai khóa mới bị dọn nhầm', () => {
+			expect(
+				'20261130090000_listing_reports' >
+					'20261116100000_landlord_statistic_permission',
+			).toBe(true);
+			expect(
+				'20261130090000_listing_reports' >
+					'20261011090000_mvp_permission_cleanup',
+			).toBe(true);
+			const { modules } = readRemoved();
+			expect(modules).toContain('report');
+			expect(READDED_AFTER_CLEANUP).toContain('report');
+		});
+
+		it('có đủ bốn CHECK của bảng listing_reports, khớp spec: năm lý do, ghi chú 1 đến 500 ký tự hoặc vắng, other bắt buộc có ghi chú, ba trạng thái', () => {
+			const sql = readFileSync(REPORTS, 'utf8');
+			for (const name of [
+				'listing_reports_reason_check',
+				'listing_reports_note_check',
+				'listing_reports_other_note_check',
+				'listing_reports_status_check',
+			]) {
+				expect(sql).toContain(`ADD CONSTRAINT "${name}" CHECK`);
+			}
+			expect(sql).toContain(
+				`"reason" IN ('false_info', 'scam', 'unavailable', 'inappropriate', 'other')`,
+			);
+			expect(sql).toContain(
+				`"note" IS NULL OR char_length("note") BETWEEN 1 AND 500`,
+			);
+			expect(sql).toContain(`"reason" <> 'other' OR "note" IS NOT NULL`);
+			expect(sql).toContain(
+				`"status" IN ('open', 'resolved', 'dismissed')`,
+			);
+		});
+
+		it('chỉ mục duy nhất một phần chỉ tính dòng open, hai khóa ngoại RESTRICT', () => {
+			const sql = readFileSync(REPORTS, 'utf8');
+			expect(sql).toContain(
+				`CREATE UNIQUE INDEX "listing_reports_listing_id_reporter_id_open_unique" ON "listing_reports"("listing_id", "reporter_id") WHERE "status" = 'open'`,
+			);
+			expect(sql.match(/ON DELETE RESTRICT/g)).toHaveLength(2);
+		});
 	});
 
 	describe('migration chat (spec 0013)', () => {

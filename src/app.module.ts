@@ -10,6 +10,7 @@ import { AllExceptionsFilter } from './common/errors/all-exceptions.filter';
 import { FavoritesModule } from './favorites/favorites.module';
 import { HealthModule } from './health/health.module';
 import { LandlordsModule } from './landlords/landlords.module';
+import { ListingReportsModule } from './listing-reports/listing-reports.module';
 import { ListingReviewsModule } from './listing-reviews/listing-reviews.module';
 import { ListingsModule } from './listings/listings.module';
 import { PersistenceModule } from './common/persistence/persistence.module';
@@ -46,6 +47,7 @@ import { UsersModule } from './users/users.module';
 		ChatModule,
 		ReviewsModule,
 		ListingReviewsModule,
+		ListingReportsModule,
 		StatisticsModule,
 		HealthModule,
 	],

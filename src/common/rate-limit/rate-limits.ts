@@ -32,6 +32,7 @@ export type RateLimitGroup =
 	| 'messageWrite'
 	| 'chatRead'
 	| 'reviewWrite'
+	| 'reportWrite'
 	| 'publicRead'
 	| 'publicDetail';
 
@@ -88,6 +89,9 @@ export const RATE_LIMITS: Readonly<
 	chatRead: { user: { limit: 120, ttlMs: MINUTE } },
 	// Spec đánh giá chủ trọ (0014) AC-13, con số bạn duyệt ngày 2026-11-07: viết, sửa, xóa đánh giá. Mỗi route đếm riêng.
 	reviewWrite: { user: { limit: 20, ttlMs: HOUR } },
+	// Spec báo cáo tin (0019) AC-12, con số bạn chốt ngày 2026-11-30: chỉ `POST /listings/:id/reports`. `GET /me/reports`
+	// dùng `publicRead`; bốn route admin không giới hạn thêm.
+	reportWrite: { user: { limit: 10, ttlMs: HOUR } },
 	// Danh sách công khai. 300 lần mỗi phút theo IP đủ rộng cho nhiều sinh viên dùng chung một IP ký túc xá.
 	publicRead: { ip: { limit: 300, ttlMs: MINUTE } },
 	// Chi tiết tin công khai. Bộ đếm `user` chỉ chạy khi request có người đăng nhập (xem `hasUser`), để một

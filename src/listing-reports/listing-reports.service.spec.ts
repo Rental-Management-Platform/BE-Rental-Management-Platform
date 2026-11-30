@@ -1,0 +1,253 @@
+import type { AccountType } from '../common/auth/account-type';
+import type { PermissionKey } from '../common/auth/permission-catalog';
+import { AppException } from '../common/errors/app.exception';
+import { ErrorCode } from '../common/errors/error-code';
+import type { RequestUser } from '../common/http/authenticated-request';
+import type { ListingsRepository } from '../listings/listings.repository';
+import type { SettingsService } from '../settings/settings.service';
+import type { CreateListingReportDto } from './dto/create-listing-report.dto';
+import {
+	ADMIN_ID,
+	LANDLORD_ID,
+	LISTING_ID,
+	REPORTER_ID,
+	insertedReportRow,
+} from './listing-reports.fixtures';
+import type {
+	InsertedListingReportRow,
+	ListingReportsRepository,
+} from './listing-reports.repository';
+import { ListingReportsService } from './listing-reports.service';
+
+/** Đồng hồ cố định: Service nhận `now` từ controller, không tự lấy giờ. */
+const NOW = new Date('2026-11-30T03:00:00.000Z');
+
+function userOf(
+	userId: string,
+	accountType: AccountType,
+	permissions: PermissionKey[] = [],
+): RequestUser {
+	return { userId, sessionId: 'phien-1', accountType, permissions };
+}
+
+const TENANT = userOf(REPORTER_ID, 'tenant', ['report:create', 'report:read']);
+const OTHER_LANDLORD = userOf(
+	'0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8d05',
+	'landlord',
+	['report:create', 'report:read'],
+);
+const OWNER = userOf(LANDLORD_ID, 'landlord', ['report:create', 'report:read']);
+const ADMIN = userOf(ADMIN_ID, 'admin', ['report:manage']);
+
+interface Options {
+	visible?: boolean;
+	/** `undefined` là chủ trọ mặc định; `null` là tin biến mất đúng giữa hai câu. */
+	landlordId?: string | null;
+	/** `undefined` là ghi được; `null` là người này đã có báo cáo open cho tin. */
+	inserted?: InsertedListingReportRow | null;
+	trialListingLimit?: number;
+}
+
+function build(options: Options = {}) {
+	const repository = {
+		insertIfNoOpen: jest.fn(() =>
+			Promise.resolve(
+				options.inserted === undefined
+					? insertedReportRow()
+					: options.inserted,
+			),
+		),
+	};
+	const listings = {
+		isPubliclyVisible: jest.fn(() =>
+			Promise.resolve(options.visible ?? true),
+		),
+		findLandlordIdOf: jest.fn(() =>
+			Promise.resolve(
+				options.landlordId === undefined
+					? LANDLORD_ID
+					: options.landlordId,
+			),
+		),
+	};
+	const settings = {
+		getValue: jest.fn(() =>
+			Promise.resolve(options.trialListingLimit ?? 2),
+		),
+	};
+	const service = new ListingReportsService(
+		repository as unknown as ListingReportsRepository,
+		listings as unknown as ListingsRepository,
+		settings as unknown as SettingsService,
+	);
+	return { service, repository, listings, settings };
+}
+
+async function errorOf(promise: Promise<unknown>): Promise<AppException> {
+	const error = await promise.catch((e: unknown) => e);
+	expect(error).toBeInstanceOf(AppException);
+	return error as AppException;
+}
+
+const CREATE: CreateListingReportDto = {
+	reason: 'scam',
+	note: 'Chủ trọ đòi chuyển cọc trước khi cho xem phòng.',
+};
+
+describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
+	it('người tìm trọ báo tin đang hiện: ghi đúng người trong token, tin của đường dẫn, lý do và ghi chú của body', async () => {
+		const { service, repository } = build();
+		const item = await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		expect(repository.insertIfNoOpen).toHaveBeenCalledTimes(1);
+		expect(repository.insertIfNoOpen).toHaveBeenCalledWith(
+			REPORTER_ID,
+			LISTING_ID,
+			'scam',
+			'Chủ trọ đòi chuyển cọc trước khi cho xem phòng.',
+		);
+		expect(item.status).toBe('open');
+		expect(item.listing.id).toBe(LISTING_ID);
+	});
+
+	it('chủ trọ báo tin của chủ trọ khác được', async () => {
+		const { service, repository } = build();
+		await service.create(OTHER_LANDLORD, LISTING_ID, CREATE, NOW);
+		expect(repository.insertIfNoOpen).toHaveBeenCalledWith(
+			OTHER_LANDLORD.userId,
+			LISTING_ID,
+			'scam',
+			expect.any(String),
+		);
+	});
+
+	it('ghi chú vắng được ghi thành null (lý do khác other)', async () => {
+		const { service, repository } = build();
+		await service.create(
+			TENANT,
+			LISTING_ID,
+			{ reason: 'unavailable' },
+			NOW,
+		);
+		expect(repository.insertIfNoOpen).toHaveBeenCalledWith(
+			REPORTER_ID,
+			LISTING_ID,
+			'unavailable',
+			null,
+		);
+		await service.create(
+			TENANT,
+			LISTING_ID,
+			{ reason: 'unavailable', note: null },
+			NOW,
+		);
+		expect(repository.insertIfNoOpen).toHaveBeenLastCalledWith(
+			REPORTER_ID,
+			LISTING_ID,
+			'unavailable',
+			null,
+		);
+	});
+
+	it('kết quả trả về không có người báo, resolution hay thông tin chủ trọ (AC-10)', async () => {
+		const { service } = build();
+		const item = await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		expect(Object.keys(item).sort()).toEqual([
+			'createdAt',
+			'id',
+			'listing',
+			'note',
+			'reason',
+			'status',
+			'updatedAt',
+		]);
+	});
+
+	describe('thứ tự kiểm lỗi (AC-2)', () => {
+		it('admin: 403 PERMISSION_DENIED, không kiểm tin và không ghi dòng nào', async () => {
+			const { service, repository, listings } = build();
+			const error = await errorOf(
+				service.create(ADMIN, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.PERMISSION_DENIED);
+			expect(listings.isPubliclyVisible).not.toHaveBeenCalled();
+			expect(repository.insertIfNoOpen).not.toHaveBeenCalled();
+		});
+
+		it('admin chạy trước tin không hiện: admin báo tin đang ẩn vẫn nhận 403, không phải 404', async () => {
+			const { service } = build({ visible: false });
+			const error = await errorOf(
+				service.create(ADMIN, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.PERMISSION_DENIED);
+		});
+
+		it('tin không hiện công khai: 404 LISTING_NOT_FOUND, không hỏi chủ trọ và không ghi dòng nào', async () => {
+			const { service, repository, listings } = build({ visible: false });
+			const error = await errorOf(
+				service.create(TENANT, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.LISTING_NOT_FOUND);
+			expect(listings.findLandlordIdOf).not.toHaveBeenCalled();
+			expect(repository.insertIfNoOpen).not.toHaveBeenCalled();
+		});
+
+		it('tin không hiện chạy trước tự báo: chủ trọ báo tin của mình đang ẩn nhận 404, không lộ chuyện tin còn đó', async () => {
+			const { service } = build({ visible: false });
+			const error = await errorOf(
+				service.create(OWNER, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.LISTING_NOT_FOUND);
+		});
+
+		it('chủ trọ báo tin của chính mình: 409 CANNOT_REPORT_OWN_LISTING, không ghi dòng nào', async () => {
+			const { service, repository } = build();
+			const error = await errorOf(
+				service.create(OWNER, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.CANNOT_REPORT_OWN_LISTING);
+			expect(repository.insertIfNoOpen).not.toHaveBeenCalled();
+		});
+
+		it('tin biến mất đúng giữa hai câu (không còn chủ trọ để so): 404 như tin không hiện', async () => {
+			const { service, repository } = build({ landlordId: null });
+			const error = await errorOf(
+				service.create(TENANT, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.LISTING_NOT_FOUND);
+			expect(repository.insertIfNoOpen).not.toHaveBeenCalled();
+		});
+
+		it('đã có báo cáo open (câu INSERT không trả dòng): 409 LISTING_REPORT_ALREADY_OPEN', async () => {
+			const { service } = build({ inserted: null });
+			const error = await errorOf(
+				service.create(TENANT, LISTING_ID, CREATE, NOW),
+			);
+			expect(error.code).toBe(ErrorCode.LISTING_REPORT_ALREADY_OPEN);
+		});
+	});
+
+	describe('luật hiển thị công khai (AC-2)', () => {
+		it('hỏi isPubliclyVisible với đúng tin, now của controller và hạn mức dùng thử đọc từ tham số hệ thống', async () => {
+			const { service, listings, settings } = build({
+				trialListingLimit: 5,
+			});
+			await service.create(TENANT, LISTING_ID, CREATE, NOW);
+			expect(settings.getValue).toHaveBeenCalledWith(
+				'trial_listing_limit',
+			);
+			expect(listings.isPubliclyVisible).toHaveBeenCalledWith(
+				LISTING_ID,
+				{
+					now: NOW,
+					trialListingLimit: 5,
+				},
+			);
+		});
+
+		it('hỏi chủ trọ đúng tin đã được kiểm', async () => {
+			const { service, listings } = build();
+			await service.create(TENANT, LISTING_ID, CREATE, NOW);
+			expect(listings.findLandlordIdOf).toHaveBeenCalledWith(LISTING_ID);
+		});
+	});
+});

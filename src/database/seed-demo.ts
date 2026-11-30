@@ -67,7 +67,7 @@ async function writeImages(
 /**
  * Xóa mọi thứ thuộc các tài khoản demo (nhận ra bằng đuôi email), theo thứ tự các khóa ngoại cho phép, và trả
  * khóa ảnh của chúng để xóa tệp sau khi giao dịch đã xong. Cũng xóa lượt lưu, theo dõi, cuộc trò chuyện (kèm tin
- * nhắn), đánh giá chủ trọ, đánh giá phòng và lượt xem theo ngày của người thật trỏ vào tin hay chủ trọ demo, vì các dòng đó mất chỗ trỏ tới.
+ * nhắn), đánh giá chủ trọ, đánh giá phòng, báo cáo tin và lượt xem theo ngày của người thật trỏ vào tin hay chủ trọ demo, vì các dòng đó mất chỗ trỏ tới.
  */
 async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 	const users = await tx.user.findMany({
@@ -127,6 +127,19 @@ async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 		select: { id: true },
 	});
 	const listingReviewIds = listingReviews.map((review) => review.id);
+	// Báo cáo tin (spec 0019): mọi dòng có người báo là tài khoản demo hoặc tin là tin demo, kể cả báo cáo của người thật
+	// về tin demo. Khóa ngoại tới `users` và `listings` đều RESTRICT nên phải xóa trước tin và tài khoản, kèm nhật ký đóng
+	// (loại đích `listing_report`). Không có dữ liệu mẫu báo cáo: seed chỉ xóa, FE tự tạo báo cáo bằng API khi demo.
+	const listingReports = await tx.listingReport.findMany({
+		where: {
+			OR: [
+				{ reporterId: { in: userIds } },
+				{ listingId: { in: listingIds } },
+			],
+		},
+		select: { id: true },
+	});
+	const listingReportIds = listingReports.map((report) => report.id);
 	await tx.moderationLog.deleteMany({
 		where: {
 			OR: [
@@ -137,6 +150,7 @@ async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 							...listingIds,
 							...reviewIds,
 							...listingReviewIds,
+							...listingReportIds,
 						],
 					},
 				},
@@ -147,6 +161,9 @@ async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 	await tx.review.deleteMany({ where: { id: { in: reviewIds } } });
 	await tx.listingReview.deleteMany({
 		where: { id: { in: listingReviewIds } },
+	});
+	await tx.listingReport.deleteMany({
+		where: { id: { in: listingReportIds } },
 	});
 	// Chat (spec 0013): cuộc trò chuyện của người thật về tin demo, hoặc của tài khoản demo, cũng mất chỗ trỏ tới.
 	// Tin nhắn chỉ do hai bên của cuộc trò chuyện gửi nên xóa theo cuộc trò chuyện là đủ; tin trước, rồi cuộc trò chuyện.

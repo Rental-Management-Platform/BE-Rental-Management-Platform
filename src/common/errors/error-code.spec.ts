@@ -140,3 +140,53 @@ describe('mã lỗi đánh giá từng phòng (spec 0015)', () => {
 		);
 	});
 });
+
+describe('mã lỗi báo cáo tin (spec 0019)', () => {
+	it.each([
+		[
+			ErrorCode.LISTING_REPORT_NOT_FOUND,
+			HttpStatus.NOT_FOUND,
+			'Không tìm thấy báo cáo.',
+		],
+		[
+			ErrorCode.LISTING_REPORT_ALREADY_OPEN,
+			HttpStatus.CONFLICT,
+			'Bạn đã báo cáo tin này và báo cáo đang chờ xử lý.',
+		],
+		[
+			ErrorCode.LISTING_REPORT_STATE_INVALID,
+			HttpStatus.CONFLICT,
+			'Báo cáo này đã được xử lý.',
+		],
+		[
+			ErrorCode.CANNOT_REPORT_OWN_LISTING,
+			HttpStatus.CONFLICT,
+			'Bạn không thể báo cáo tin của chính mình.',
+		],
+	])('%s là %i kèm câu tiếng Việt', (code, status, message) => {
+		expect(ERRORS[code]).toEqual({ status, message });
+	});
+
+	it('giá trị của mỗi mã trùng tên mã: FE dựa vào chuỗi này', () => {
+		for (const name of [
+			'LISTING_REPORT_NOT_FOUND',
+			'LISTING_REPORT_ALREADY_OPEN',
+			'LISTING_REPORT_STATE_INVALID',
+			'CANNOT_REPORT_OWN_LISTING',
+		] as const) {
+			expect(ErrorCode[name]).toBe(name);
+		}
+	});
+
+	it('dùng lại mã có sẵn, không thêm mã trùng nghĩa: LISTING_NOT_FOUND, PERMISSION_DENIED và INVALID_ID', () => {
+		expect(ERRORS[ErrorCode.LISTING_NOT_FOUND].status).toBe(
+			HttpStatus.NOT_FOUND,
+		);
+		expect(ERRORS[ErrorCode.PERMISSION_DENIED].status).toBe(
+			HttpStatus.FORBIDDEN,
+		);
+		expect(ERRORS[ErrorCode.INVALID_ID].status).toBe(
+			HttpStatus.BAD_REQUEST,
+		);
+	});
+});

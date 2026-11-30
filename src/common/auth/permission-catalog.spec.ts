@@ -327,8 +327,61 @@ describe('permission catalog', () => {
 		});
 	});
 
+	describe('quyền báo cáo tin (spec 0019 AC-11)', () => {
+		const reporterKeys = ['report:create', 'report:read'] as const;
+
+		it.each(reporterKeys)(
+			'%s là khóa hợp lệ và không chỉ admin giữ',
+			(key) => {
+				expect(isPermissionKey(key)).toBe(true);
+				expect(isAdminOnly(key)).toBe(false);
+			},
+		);
+
+		it('report:moderate là khóa hợp lệ và chỉ admin giữ', () => {
+			expect(isPermissionKey('report:moderate')).toBe(true);
+			expect(isAdminOnly('report:moderate')).toBe(true);
+		});
+
+		it('admin giữ đủ ba khóa vì manage mọi module: Service chặn admin ở hai route của người báo', () => {
+			for (const key of [...reporterKeys, 'report:moderate'] as const)
+				expect(ADMIN_PERMISSIONS).toContain(key);
+		});
+
+		it('module có ba hành động read, create, moderate, áp cho tài nguyên của chính người gọi, hành động chỉ admin là moderate', () => {
+			const report = describeCatalog().find(
+				(entry) => entry.module === 'report',
+			);
+			expect(report?.actions).toEqual(['read', 'create', 'moderate']);
+			expect(report?.ownerScoped).toBe(true);
+			expect(report?.adminActions).toEqual(['moderate']);
+			expect(isAdminOnly('report:manage')).toBe(true);
+		});
+
+		it('người báo giữ hai khóa lẻ nên token không gộp thành report:manage và không mang report:moderate', () => {
+			expect(compressPermissions([...reporterKeys]).sort()).toEqual([
+				'report:create',
+				'report:read',
+			]);
+			expect(hasPermissions([...reporterKeys], ['report:moderate'])).toBe(
+				false,
+			);
+			expect(hasPermissions([], ['report:create'])).toBe(false);
+		});
+
+		it('admin gộp đủ ba hành động thành report:manage', () => {
+			expect(
+				compressPermissions([
+					'report:read',
+					'report:create',
+					'report:moderate',
+				]),
+			).toEqual(['report:manage']);
+		});
+	});
+
 	describe('phạm vi MVP', () => {
-		it('đúng 16 module của MVP', () => {
+		it('đúng 17 module của MVP', () => {
 			expect(
 				describeCatalog()
 					.map((entry) => entry.module)
@@ -351,13 +404,13 @@ describe('permission catalog', () => {
 					'message',
 					'review',
 					'statistic',
+					'report',
 				].sort(),
 			);
 		});
 
 		it.each([
 			'contact:reveal',
-			'report:create',
 			'verification:create',
 			'boost:create',
 			'product:read',

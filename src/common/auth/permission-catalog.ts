@@ -9,8 +9,8 @@ interface ModuleDefinition {
 /**
  * Danh mục quyền của MVP (spec 0003, cập nhật 2026-10-11). Nằm trong code vì mỗi quyền phải có đoạn
  * code kiểm tra nó. Mỗi tính năng sau thêm khóa của mình ở đây, kèm migration thêm khóa mặc định cho
- * landlord và tenant. Các module đã hoãn khỏi MVP (liên hệ, báo cáo tin, xác thực, đẩy tin, kiểm tra
- * tại chỗ, quảng cáo, thu chi, dashboard, thống kê) không có ở đây; thêm lại cùng tính năng của chúng.
+ * landlord và tenant. Các module đã hoãn khỏi MVP (liên hệ, xác thực, đẩy tin, kiểm tra
+ * tại chỗ, quảng cáo, thu chi, dashboard) không có ở đây; thêm lại cùng tính năng của chúng.
  */
 export const PERMISSION_CATALOG = {
 	profile: {
@@ -99,6 +99,16 @@ export const PERMISSION_CATALOG = {
 		actions: ['read', 'report'],
 		ownerScoped: true,
 		adminActions: ['report'],
+	},
+	// Báo cáo tin có nội dung không phù hợp (spec 0019). `create` canh `POST /listings/:id/reports`, `read` canh
+	// `GET /me/reports`; cả hai mặc định cho `tenant` và `landlord` bằng migration. `moderate` chỉ admin giữ và canh bốn
+	// route admin. Không loại nào giữ cả ba hành động nên token của họ không gộp thành `report:manage`. Admin giữ `manage`
+	// nên qua guard `create` và `read`: Service chặn admin ở hai route của người báo. Không có hành động nào thêm vào
+	// module đã có, nên không gặp bẫy "manage bung ra hành động mới" của `order:report` và `statistic:report`.
+	report: {
+		actions: ['read', 'create', 'moderate'],
+		ownerScoped: true,
+		adminActions: ['moderate'],
 	},
 } as const satisfies Record<string, ModuleDefinition>;
 

@@ -62,6 +62,8 @@ model User {
   reviewsReceived         Review[] @relation("ReviewLandlord")
   /// Đánh giá phòng người này đã viết về các tin đăng (spec 0015 đánh giá phòng).
   listingReviewsWritten   ListingReview[] @relation("ListingReviewAuthor")
+  /// Báo cáo tin người này đã gửi (spec 0019 báo cáo tin). Chỉ admin và chính người báo đọc được.
+  listingReportsFiled     ListingReport[] @relation("ListingReportReporter")
 
   @@index([accountType], map: "users_account_type_idx")
   @@map("users")
@@ -272,6 +274,8 @@ model Listing {
   reviews       ListingReview[]
   /// Số lượt xem đã tính theo ngày giờ Việt Nam (spec 0016). Chỉ ghi qua câu SQL thô ở Repository; hàng 26 sẽ đọc.
   dailyViews    ListingDailyView[]
+  /// Báo cáo nội dung không phù hợp về tin này (spec 0019); đi theo tin, không đổi trạng thái tin.
+  reports       ListingReport[]
 
   // Hai chỉ mục một phần (created_at DESC, id DESC) và (price, id) cho điều kiện hiển thị viết SQL ở migration.
   @@index([propertyId], map: "listings_property_id_idx")
@@ -517,6 +521,34 @@ model ListingReview {
   // Danh sách trên chi tiết tin và hai con số: mới nhất trước.
   @@index([listingId, createdAt(sort: Desc), id(sort: Desc)], map: "listing_reviews_listing_id_created_at_idx")
   @@map("listing_reviews")
+}
+
+/// Báo cáo một tin có nội dung không phù hợp (spec 0019). Đi `open` rồi `resolved` hoặc `dismissed`; trạng thái cuối là cuối.
+/// Ghi chú, người xử lý và thời điểm xử lý của admin nằm ở `moderation_logs` (loại đích `listing_report`), không có cột riêng.
+model ListingReport {
+  id         String   @id(map: "listing_reports_pkey") @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Tin bị báo, lấy từ đường dẫn rồi qua kiểm tin đang hiện công khai. Không có cột chủ trọ: chủ trọ của tin lấy qua nhà trọ.
+  listingId  String   @map("listing_id") @db.Uuid
+  /// Người báo, luôn lấy từ access token. Khóa ngoại không ép được "không phải chủ trọ của tin" hay "không phải admin": Service kiểm.
+  reporterId String   @map("reporter_id") @db.Uuid
+  /// CHECK ở migration: false_info, scam, unavailable, inappropriate, other.
+  reason     String
+  /// Ghi chú 1 đến 500 ký tự, hoặc NULL; bắt buộc khi reason là `other` (hai CHECK ở migration).
+  note       String?
+  /// CHECK ở migration: open, resolved, dismissed.
+  status     String   @default("open")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  listing  Listing @relation(fields: [listingId], references: [id], onDelete: Restrict, map: "listing_reports_listing_id_fk")
+  reporter User    @relation("ListingReportReporter", fields: [reporterId], references: [id], onDelete: Restrict, map: "listing_reports_reporter_id_fk")
+
+  // Danh sách của admin: mới nhất trước, lọc theo trạng thái.
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)], map: "listing_reports_status_created_at_idx")
+  // `GET /me/reports`: mới nhất trước của một người báo.
+  @@index([reporterId, createdAt(sort: Desc), id(sort: Desc)], map: "listing_reports_reporter_id_created_at_idx")
+  // Chỉ mục duy nhất một phần (listing_id, reporter_id) WHERE status = 'open' viết tay ở migration: Prisma không diễn đạt được.
+  @@map("listing_reports")
 }
 
 /// Số lượt xem đã tính của một tin trong một ngày lịch giờ Việt Nam (spec 0016). Mỗi cặp (tin, ngày) một dòng; dòng chỉ

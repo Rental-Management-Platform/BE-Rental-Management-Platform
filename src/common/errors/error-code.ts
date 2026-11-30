@@ -95,6 +95,12 @@ export enum ErrorCode {
 	LISTING_REVIEW_ALREADY_EXISTS = 'LISTING_REVIEW_ALREADY_EXISTS',
 	LISTING_REVIEW_HIDDEN = 'LISTING_REVIEW_HIDDEN',
 	LISTING_REVIEW_STATE_INVALID = 'LISTING_REVIEW_STATE_INVALID',
+
+	// Báo cáo tin có nội dung không phù hợp (spec 0019). Dùng lại LISTING_NOT_FOUND và PERMISSION_DENIED.
+	LISTING_REPORT_NOT_FOUND = 'LISTING_REPORT_NOT_FOUND',
+	LISTING_REPORT_ALREADY_OPEN = 'LISTING_REPORT_ALREADY_OPEN',
+	LISTING_REPORT_STATE_INVALID = 'LISTING_REPORT_STATE_INVALID',
+	CANNOT_REPORT_OWN_LISTING = 'CANNOT_REPORT_OWN_LISTING',
 }
 
 export interface ErrorDefinition {
@@ -421,6 +427,26 @@ export const ERRORS: Record<ErrorCode, ErrorDefinition> = {
 	[ErrorCode.LISTING_REVIEW_STATE_INVALID]: {
 		status: HttpStatus.CONFLICT,
 		message: 'Đánh giá phòng không ở trạng thái phù hợp cho thao tác này.',
+	},
+	// Admin mở, đóng một báo cáo tin có id không có (spec 0019 AC-6, AC-8).
+	[ErrorCode.LISTING_REPORT_NOT_FOUND]: {
+		status: HttpStatus.NOT_FOUND,
+		message: 'Không tìm thấy báo cáo.',
+	},
+	// Người báo đã có một báo cáo còn `open` cho tin này (spec 0019 AC-3).
+	[ErrorCode.LISTING_REPORT_ALREADY_OPEN]: {
+		status: HttpStatus.CONFLICT,
+		message: 'Bạn đã báo cáo tin này và báo cáo đang chờ xử lý.',
+	},
+	// Admin đóng một báo cáo đã được đóng (spec 0019 AC-8).
+	[ErrorCode.LISTING_REPORT_STATE_INVALID]: {
+		status: HttpStatus.CONFLICT,
+		message: 'Báo cáo này đã được xử lý.',
+	},
+	// Chủ trọ báo cáo tin của chính mình (spec 0019 AC-2).
+	[ErrorCode.CANNOT_REPORT_OWN_LISTING]: {
+		status: HttpStatus.CONFLICT,
+		message: 'Bạn không thể báo cáo tin của chính mình.',
 	},
 };
 

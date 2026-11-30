@@ -4,12 +4,14 @@ import type { Prisma } from '../generated/prisma/client';
 
 export interface NewModerationLog {
 	readonly actorId: string;
-	readonly targetType: 'user' | 'listing' | 'review' | 'listing_review';
+	readonly targetType:
+		'user' | 'listing' | 'review' | 'listing_review' | 'listing_report';
 	readonly targetId: string;
 	/**
 	 * `lock` và `unlock` cho tài khoản; `hide_listing` và `unhide_listing` cho tin (spec 0002 AC-9);
 	 * `hide_review` và `unhide_review` cho đánh giá chủ trọ (spec 0014 AC-12);
-	 * `hide_listing_review` và `unhide_listing_review` cho đánh giá phòng (spec 0015 AC-12).
+	 * `hide_listing_review` và `unhide_listing_review` cho đánh giá phòng (spec 0015 AC-12);
+	 * `resolve_listing_report` và `dismiss_listing_report` cho báo cáo tin (spec 0019 AC-7).
 	 */
 	readonly action:
 		| 'lock'
@@ -19,8 +21,20 @@ export interface NewModerationLog {
 		| 'hide_review'
 		| 'unhide_review'
 		| 'hide_listing_review'
-		| 'unhide_listing_review';
+		| 'unhide_listing_review'
+		| 'resolve_listing_report'
+		| 'dismiss_listing_report';
 	readonly reason: string;
+}
+
+/**
+ * Kết quả đóng một báo cáo tin, đọc từ dòng log đóng mới nhất (spec 0019 AC-5): ghi chú của admin, lúc đóng và admin đã
+ * đóng. `resolvedBy.name` là chữ thô của tài khoản (có thể `null`); ánh xạ tên nằm ở mapper.
+ */
+export interface ReportResolution {
+	readonly reason: string;
+	readonly resolvedAt: Date;
+	readonly resolvedBy: { readonly id: string; readonly name: string | null };
 }
 
 /** Lịch sử kiểm duyệt chỉ thêm, không sửa, không xóa (BR-13, spec 0003 AC-7). */
@@ -70,6 +84,44 @@ export class ModerationLogsRepository {
 			'hide_listing_review',
 			listingReviewIds,
 		);
+	}
+
+	/**
+	 * Kết quả đóng gần nhất của từng báo cáo tin trong trang (dòng `resolve_listing_report` hay `dismiss_listing_report`
+	 * mới nhất, loại đích `listing_report`), kèm người đóng (spec 0019 AC-5, AC-6). Báo cáo còn `open` không có dòng nào
+	 * nên vắng trong kết quả. Một câu truy vấn cho cả trang, cùng chỉ mục `(target_type, target_id, created_at)` và cùng
+	 * khuôn với `findLatestReasons`; không lẫn với loại đích khác vì lọc cả loại đích lẫn hành động.
+	 */
+	async findLatestReportResolutions(
+		reportIds: readonly string[],
+	): Promise<Map<string, ReportResolution>> {
+		const resolutions = new Map<string, ReportResolution>();
+		if (reportIds.length === 0) return resolutions;
+		const rows = await this.prisma.moderationLog.findMany({
+			where: {
+				targetType: 'listing_report',
+				targetId: { in: [...reportIds] },
+				action: {
+					in: ['resolve_listing_report', 'dismiss_listing_report'],
+				},
+			},
+			orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+			select: {
+				targetId: true,
+				reason: true,
+				createdAt: true,
+				actor: { select: { id: true, name: true } },
+			},
+		});
+		for (const row of rows) {
+			if (resolutions.has(row.targetId)) continue;
+			resolutions.set(row.targetId, {
+				reason: row.reason,
+				resolvedAt: row.createdAt,
+				resolvedBy: { id: row.actor.id, name: row.actor.name },
+			});
+		}
+		return resolutions;
 	}
 
 	private async findLatestReasons(
