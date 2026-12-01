@@ -127,8 +127,11 @@ export class AdminOrdersService {
 	}
 
 	/**
-	 * File Excel doanh thu theo gói của `days` ngày gần nhất, kết thúc hôm nay giờ Việt Nam (spec 0020 AC-1 đến AC-9).
-	 * Số theo gói lấy từ ĐÚNG `findRevenue` của màn hình doanh thu (cùng câu SQL, cùng cận ngày), nên khớp màn hình.
+	 * File Excel doanh thu theo gói của một kỳ chọn bằng sáu loại (khoảng ngày, tháng, quý, khoảng tháng, năm, khoảng
+	 * năm; spec 0020 AC-1 đến AC-9 và AC-13). `resolveExportPeriod` đổi lựa chọn thành hai ngày lịch giờ Việt Nam bằng
+	 * lịch thuần, không dùng đồng hồ: `now` chỉ để ghi `Xuất lúc`. Mọi loại chỉ là cách viết hai ngày, nên cùng hai ngày
+	 * thì cùng số liệu. Số theo gói lấy từ ĐÚNG `findRevenue` của màn hình doanh thu (cùng câu SQL, cùng cận ngày), nên
+	 * khớp màn hình.
 	 * Mỗi gói đang bán có một dòng, kể cả khi chưa bán được lượt nào (0 và 0); gói đã tắt chỉ có dòng khi có đơn trong
 	 * kỳ (nó có trong `byPlan` mà không có trong danh sách đang bán). Dòng sắp bằng `compareByPlan`, tổng cộng từ chính
 	 * các dòng đó bằng `sumOf` (như `revenue()`), nên `C5`, dòng tổng và tổng các dòng gói luôn bằng nhau. Chỉ đọc,
@@ -138,7 +141,7 @@ export class AdminOrdersService {
 		query: RevenueExportQueryDto,
 		now: Date,
 	): Promise<RevenueExportFile> {
-		const period = resolveExportPeriod(Number(query.days), now);
+		const period = resolveExportPeriod(query);
 		const [{ byPlan }, activePlans] = await Promise.all([
 			this.repository.findRevenue(
 				{
@@ -173,7 +176,7 @@ export class AdminOrdersService {
 		});
 		return {
 			buffer,
-			fileName: `doanh-thu-${period.days}-ngay-${period.to}.xlsx`,
+			fileName: period.fileName,
 		};
 	}
 }

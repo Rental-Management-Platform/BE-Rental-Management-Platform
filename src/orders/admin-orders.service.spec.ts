@@ -411,11 +411,26 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 		paidAmount: number,
 	): RevenueByPlan => ({ planId, planName, paidCount, paidAmount });
 
+	/** Lựa chọn kỳ đã qua DTO (spec 0020 AC-2): chỉ các tham số của `type`. */
 	function exportQuery(
-		days: RevenueExportQueryDto['days'],
+		selection: RevenueExportQueryDto,
 	): RevenueExportQueryDto {
-		return { days };
+		return selection;
 	}
+
+	/** Tháng 11/2026 (30 ngày), tuần 24 đến 30/11, quý 3/2026 và cả năm 2026: bốn lựa chọn dùng lại ở nhiều test. */
+	const NOVEMBER = exportQuery({ type: 'month', month: '2026-11' });
+	const WEEK = exportQuery({
+		type: 'dayRange',
+		from: '2026-11-24',
+		to: '2026-11-30',
+	});
+	const QUARTER = exportQuery({
+		type: 'quarter',
+		year: '2026',
+		quarter: '3',
+	});
+	const YEAR = exportQuery({ type: 'year', year: '2026' });
 
 	/** Dữ liệu mà Service đưa cho hàm dựng file ở lần gọi gần nhất. */
 	function lastData(): RevenueWorkbookData {
@@ -431,7 +446,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 
 	it('đọc đúng cận ngày của màn hình doanh thu, gom theo tháng, và gọi hàm dựng file một lần với đúng now', async () => {
 		const { service, findRevenue, findAllActive } = buildExport();
-		await service.revenueExport(exportQuery('7'), NOW);
+		await service.revenueExport(WEEK, NOW);
 
 		expect(findRevenue).toHaveBeenCalledTimes(1);
 		expect(findRevenue).toHaveBeenCalledWith(
@@ -444,7 +459,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 		expect(findAllActive).toHaveBeenCalledTimes(1);
 		expect(mockBuildWorkbook).toHaveBeenCalledTimes(1);
 		expect(lastData().exportedAt).toBe(NOW);
-		expect(lastData().period).toEqual({
+		expect(lastData().period).toMatchObject({
 			from: '2026-11-24',
 			to: '2026-11-30',
 			days: 7,
@@ -453,7 +468,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 
 	it('cùng cận với revenue({ from, to }) của màn hình cho cùng hai ngày', async () => {
 		const exported = buildExport();
-		await exported.service.revenueExport(exportQuery('30'), NOW);
+		await exported.service.revenueExport(NOVEMBER, NOW);
 		const screen = buildExport();
 		await screen.service.revenue({
 			groupBy: 'month',
@@ -465,49 +480,190 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 		);
 	});
 
-	it.each([
-		['7', 7, '2026-11-24', 'doanh-thu-7-ngay-2026-11-30.xlsx'],
-		['30', 30, '2026-11-01', 'doanh-thu-30-ngay-2026-11-30.xlsx'],
-		['90', 90, '2026-09-02', 'doanh-thu-90-ngay-2026-11-30.xlsx'],
-		['365', 365, '2025-12-01', 'doanh-thu-365-ngay-2026-11-30.xlsx'],
-	] as const)(
-		'days=%s: kỳ %i ngày bắt đầu từ %s, tên file %s',
-		async (days, count, from, fileName) => {
-			const { service } = buildExport();
-			const file = await service.revenueExport(exportQuery(days), NOW);
-			expect(lastData().period).toEqual({
-				from,
+	it.each<
+		[
+			string,
+			RevenueExportQueryDto,
+			string,
+			string,
+			number,
+			string | null,
+			string,
+		]
+	>([
+		[
+			'dayRange',
+			exportQuery({
+				type: 'dayRange',
+				from: '2026-11-24',
 				to: '2026-11-30',
-				days: count,
-			});
+			}),
+			'2026-11-24',
+			'2026-11-30',
+			7,
+			null,
+			'doanh-thu-2026-11-24-den-2026-11-30.xlsx',
+		],
+		[
+			'month',
+			exportQuery({ type: 'month', month: '2026-11' }),
+			'2026-11-01',
+			'2026-11-30',
+			30,
+			'tháng 11/2026',
+			'doanh-thu-thang-2026-11.xlsx',
+		],
+		[
+			'quarter',
+			exportQuery({ type: 'quarter', year: '2026', quarter: '4' }),
+			'2026-10-01',
+			'2026-12-31',
+			92,
+			'quý 4/2026',
+			'doanh-thu-quy-2026-Q4.xlsx',
+		],
+		[
+			'monthRange',
+			exportQuery({
+				type: 'monthRange',
+				fromMonth: '2026-11',
+				toMonth: '2027-02',
+			}),
+			'2026-11-01',
+			'2027-02-28',
+			120,
+			'tháng 11/2026 đến tháng 02/2027',
+			'doanh-thu-thang-2026-11-den-2027-02.xlsx',
+		],
+		[
+			'year',
+			exportQuery({ type: 'year', year: '2028' }),
+			'2028-01-01',
+			'2028-12-31',
+			366,
+			'năm 2028',
+			'doanh-thu-nam-2028.xlsx',
+		],
+		[
+			'yearRange',
+			exportQuery({
+				type: 'yearRange',
+				fromYear: '2024',
+				toYear: '2026',
+			}),
+			'2024-01-01',
+			'2026-12-31',
+			1096,
+			'năm 2024 đến năm 2026',
+			'doanh-thu-nam-2024-den-2026.xlsx',
+		],
+	])(
+		'%s: kỳ %s đến %s (%d ngày), nhãn %j, tên file %s',
+		async (_type, query, from, to, days, label, fileName) => {
+			const { service, findRevenue } = buildExport();
+			const file = await service.revenueExport(query, NOW);
+			expect(lastData().period).toMatchObject({ from, to, days, label });
 			expect(file.fileName).toBe(fileName);
-			expect(file.fileName).toMatch(/^[\x20-\x7e]+$/);
+			expect(file.fileName).toMatch(/^[A-Za-z0-9-]+\.xlsx$/);
+			// Hai ngày của kỳ đi vào findRevenue như màn hình doanh thu: 00:00 giờ Việt Nam của `from` đến 00:00 của ngày sau `to`.
+			expect(findRevenue).toHaveBeenCalledWith(
+				{
+					from: new Date(
+						Date.parse(`${from}T00:00:00.000Z`) - 7 * 3_600_000,
+					),
+					before: new Date(
+						Date.parse(`${to}T00:00:00.000Z`) + 17 * 3_600_000,
+					),
+				},
+				'month',
+			);
 		},
 	);
 
+	it('AC-13: mọi loại kỳ đọc đúng cận và cho đúng số liệu như dayRange của hai ngày tương ứng', async () => {
+		const byPlan = [
+			sold('p1', 'Nâng cao', 20, 3_980_000),
+			sold('p2', 'Cơ bản', 10, 990_000),
+		];
+		const active = [
+			{ id: 'p1', name: 'Nâng cao' },
+			{ id: 'p3', name: 'Chuyên nghiệp' },
+		];
+		const selections: RevenueExportQueryDto[] = [
+			exportQuery({ type: 'month', month: '2028-02' }),
+			exportQuery({ type: 'quarter', year: '2026', quarter: '1' }),
+			exportQuery({
+				type: 'monthRange',
+				fromMonth: '2026-11',
+				toMonth: '2027-02',
+			}),
+			exportQuery({ type: 'year', year: '2026' }),
+			exportQuery({
+				type: 'yearRange',
+				fromYear: '2024',
+				toYear: '2026',
+			}),
+		];
+		for (const selection of selections) {
+			const typed = buildExport({ byPlan, active });
+			await typed.service.revenueExport(selection, NOW);
+			const { from, to } = lastData().period;
+			const typedData = lastData();
+			const days = buildExport({ byPlan, active });
+			await days.service.revenueExport(
+				exportQuery({ type: 'dayRange', from, to }),
+				NOW,
+			);
+			expect(typed.findRevenue.mock.calls).toEqual(
+				days.findRevenue.mock.calls,
+			);
+			expect(typedData.rows).toEqual(lastData().rows);
+			expect(typedData.totals).toEqual(lastData().totals);
+		}
+	});
+
 	it('trả đúng các byte mà hàm dựng file trả về, nguyên vẹn', async () => {
 		const { service } = buildExport();
-		const file = await service.revenueExport(exportQuery('30'), NOW);
+		const file = await service.revenueExport(NOVEMBER, NOW);
 		expect(file.buffer.toString()).toBe('xlsx');
 	});
 
-	it('ngày hôm nay tính theo giờ Việt Nam: 16:59:59.999Z vẫn là 30/11, 17:00:00.000Z là 01/12', async () => {
-		const { service } = buildExport();
-		await service.revenueExport(
-			exportQuery('7'),
+	it('kỳ không phụ thuộc đồng hồ: cùng lựa chọn, hai `now` khác nhau (kể cả hai phía nửa đêm giờ Việt Nam) cho cùng kỳ, cùng cận và cùng tên file; chỉ exportedAt đổi', async () => {
+		const { service, findRevenue } = buildExport();
+		const first = await service.revenueExport(
+			NOVEMBER,
 			new Date('2026-11-30T16:59:59.999Z'),
 		);
-		expect(lastData().period.to).toBe('2026-11-30');
-		const later = await service.revenueExport(
-			exportQuery('7'),
-			new Date('2026-11-30T17:00:00.000Z'),
+		const firstPeriod = lastData().period;
+		const second = await service.revenueExport(
+			NOVEMBER,
+			new Date('2031-06-01T17:00:00.000Z'),
 		);
-		expect(lastData().period).toEqual({
-			from: '2026-11-25',
-			to: '2026-12-01',
-			days: 7,
+		expect(lastData().period).toEqual(firstPeriod);
+		expect(second.fileName).toBe(first.fileName);
+		expect(findRevenue.mock.calls[1]).toEqual(findRevenue.mock.calls[0]);
+		expect(lastData().exportedAt).toEqual(
+			new Date('2031-06-01T17:00:00.000Z'),
+		);
+	});
+
+	it('kỳ đang diễn ra và kỳ ở tương lai đều hợp lệ: không bị cắt ở hôm nay, kỳ tương lai vẫn dựng file', async () => {
+		const { service } = buildExport();
+		await service.revenueExport(
+			exportQuery({ type: 'month', month: '2026-11' }),
+			new Date('2026-11-15T05:00:00.000Z'),
+		);
+		expect(lastData().period.to).toBe('2026-11-30');
+		const file = await service.revenueExport(
+			exportQuery({ type: 'year', year: '2100' }),
+			NOW,
+		);
+		expect(lastData().period).toMatchObject({
+			from: '2100-01-01',
+			to: '2100-12-31',
+			days: 365,
 		});
-		expect(later.fileName).toBe('doanh-thu-7-ngay-2026-12-01.xlsx');
+		expect(file.buffer.length).toBeGreaterThan(0);
 	});
 
 	it('mỗi gói đang bán chưa bán được lượt nào có một dòng 0 và 0, gói đã bán không bị thêm dòng thứ hai', async () => {
@@ -519,7 +675,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				{ id: 'p3', name: 'Nâng cao' },
 			],
 		});
-		await service.revenueExport(exportQuery('30'), NOW);
+		await service.revenueExport(NOVEMBER, NOW);
 		expect(lastData().rows).toEqual([
 			{
 				planName: 'Cơ bản',
@@ -548,7 +704,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 			byPlan: [sold('old', 'Gói cũ', 4, 400_000)],
 			active: [{ id: 'p1', name: 'Cơ bản' }],
 		});
-		await service.revenueExport(exportQuery('30'), NOW);
+		await service.revenueExport(NOVEMBER, NOW);
 		expect(lastData().rows).toEqual([
 			{
 				planName: 'Gói cũ',
@@ -575,7 +731,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				{ id: 'p1', name: 'Nâng cao' },
 			],
 		});
-		await service.revenueExport(exportQuery('90'), NOW);
+		await service.revenueExport(QUARTER, NOW);
 		expect(lastData().rows.map((row) => row.planName)).toEqual([
 			'Gói lớn',
 			'Nâng cao',
@@ -600,7 +756,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				{ id: 'p3', name: 'Chuyên nghiệp' },
 			],
 		});
-		await service.revenueExport(exportQuery('7'), NOW);
+		await service.revenueExport(WEEK, NOW);
 		const { rows, totals } = lastData();
 		const byRows = {
 			paidCount: rows.reduce((total, row) => total + row.paidCount, 0),
@@ -628,7 +784,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				sold('p2', 'Vừa', 10, 1_000_000_000),
 			],
 		});
-		await service.revenueExport(exportQuery('365'), NOW);
+		await service.revenueExport(YEAR, NOW);
 		expect(lastData().totals).toEqual({
 			paidCount: 30,
 			paidAmount: 3_000_000_000,
@@ -642,7 +798,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				{ id: 'p2', name: 'Nâng cao' },
 			],
 		});
-		await service.revenueExport(exportQuery('7'), NOW);
+		await service.revenueExport(WEEK, NOW);
 		expect(lastData().rows).toHaveLength(2);
 		expect(lastData().rows.every((row) => row.selling)).toBe(true);
 		expect(lastData().totals).toEqual({ paidCount: 0, paidAmount: 0 });
@@ -650,7 +806,7 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 
 	it('không có gói đang bán nào và không có đơn nào: không có dòng gói, tổng 0 và 0, vẫn dựng file', async () => {
 		const { service } = buildExport();
-		const file = await service.revenueExport(exportQuery('30'), NOW);
+		const file = await service.revenueExport(NOVEMBER, NOW);
 		expect(lastData().rows).toEqual([]);
 		expect(lastData().totals).toEqual({ paidCount: 0, paidAmount: 0 });
 		expect(file.buffer.length).toBeGreaterThan(0);
@@ -673,14 +829,14 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 			{ findRevenue } as unknown as OrdersRepository,
 			{ findAllActive } as unknown as PlansRepository,
 		);
-		await service.revenueExport(exportQuery('30'), NOW);
+		await service.revenueExport(NOVEMBER, NOW);
 		expect(findAllActive).toHaveBeenCalledTimes(1);
 	});
 
 	it('không đổi mảng của repository (sắp trên bản sao)', async () => {
 		const byPlan = [sold('p2', 'B', 1, 1), sold('p1', 'A', 1, 5)];
 		const { service } = buildExport({ byPlan });
-		await service.revenueExport(exportQuery('30'), NOW);
+		await service.revenueExport(NOVEMBER, NOW);
 		expect(byPlan.map((row) => row.planId)).toEqual(['p2', 'p1']);
 	});
 
@@ -694,9 +850,9 @@ describe('AdminOrdersService.revenueExport (spec 0020 AC-1, AC-3, AC-5 đến AC
 				findAllActive: jest.fn(() => Promise.resolve([])),
 			} as unknown as PlansRepository,
 		);
-		await expect(
-			service.revenueExport(exportQuery('30'), NOW),
-		).rejects.toBe(failure);
+		await expect(service.revenueExport(NOVEMBER, NOW)).rejects.toBe(
+			failure,
+		);
 		expect(mockBuildWorkbook).not.toHaveBeenCalled();
 	});
 });

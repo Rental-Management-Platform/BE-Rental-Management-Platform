@@ -73,7 +73,7 @@ Chọn tải file bằng một lời gọi GET thường có token (FE `fetch` r
 
 ## Quyết định đã chốt trong buổi hỏi đáp (2026-11-30)
 
-Mỗi dòng là một câu hỏi bạn đã trả lời; cột cuối là lựa chọn còn lại bạn không chọn.
+Mỗi dòng là một câu hỏi bạn đã trả lời; cột cuối là lựa chọn còn lại bạn không chọn. **Hai dòng về `days` (bốn kỳ 7, 30, 90, 365 và mặc định 30) và dòng "N ngày gần nhất có gồm hôm nay không" đã bị thay ngày 2026-12-01**, xem mục cuối của file này.
 
 | Câu hỏi | Chọn | Lý do một dòng | Phương án còn lại |
 |---|---|---|---|
@@ -106,3 +106,68 @@ Mỗi dòng là một câu hỏi bạn đã trả lời; cột cuối là lựa 
 - **Tên sheet `Doanh thu`**; người tạo file là hằng để không lộ danh tính admin hay máy chủ.
 - **Hai mốc:** Mốc 1 là toàn bộ mã (đủ dùng ngay, bước thử thư viện đứng đầu), Mốc 2 là kiểm thật cộng tài liệu. Phương án còn lại: một mốc duy nhất. Lý do: theo Skateboard và để bạn review mã trước khi tốn công kiểm thật.
 - **Số mục tài liệu FE là 6.45 mới**, thay vì chèn vào 6.38 để không đánh số lại; 6.38 chỉ thêm một dòng trỏ sang.
+
+## Cập nhật 2026-12-01: đổi cách chọn kỳ xuất
+
+### Bối cảnh bổ sung
+
+Sau khi tính năng chạy, bạn yêu cầu bỏ bốn kỳ cố định (7, 30, 90, 365 ngày gần nhất) và thay bằng sáu cách chọn kỳ: khoảng ngày, một tháng, một quý, khoảng tháng, một năm, khoảng năm ("bỏ cái hiện tại"). Báo cáo doanh thu thường theo tháng, quý hay năm đã qua, còn "N ngày gần nhất" không cho lấy lại đúng một tháng cũ và đổi theo ngày gọi. Đây cũng là điều chính spec này đã ghi hoãn ("chọn `from` và `to` tự do"). Các ràng buộc cũ vẫn đứng: số trong file phải bằng số màn hình (một câu SQL, không có đường tính thứ hai), ranh giới là giờ Việt Nam đúng từng mili giây, và file chỉ có số tổng hợp. Ràng buộc mới: đổi cách chọn kỳ là một thay đổi phá vỡ cho FE (`days` bị bỏ), và việc tính lịch (tháng nhuận, quý) phải đúng ở một chỗ duy nhất.
+
+### Phương án cho cách chọn kỳ
+
+**Phương án A: sáu loại có tên, server tính lịch** (chọn). Tham số `type` chọn một trong `dayRange`, `month`, `quarter`, `monthRange`, `year`, `yearRange`, kèm tham số riêng của loại đó; một hàm lịch thuần đổi thành hai ngày.
+
+**Ưu điểm**:
+- Việc khó (tháng 2 nhuận, tháng 30 hay 31 ngày, quý dương lịch) làm một lần ở BE, kiểm bằng test đơn vị và oracle độc lập, FE không phải tính.
+- Server biết đây là "quý 4/2026" nên ghi được nhãn đó vào file và đặt tên file có nghĩa.
+- Mỗi tham số có mẫu chặt, nên lỗi báo đúng trường.
+
+**Nhược điểm**:
+- Bề mặt tham số lớn (chín tên tham số, luật "tham số của loại khác bị từ chối") và ma trận test dài.
+- FE phải đổi cách gọi (thay đổi phá vỡ).
+
+**Phương án B: chỉ `from` và `to` (ngày), FE tự tính tháng, quý, năm.** Route chỉ nhận hai ngày; chọn "quý 4" là việc của FE.
+
+**Ưu điểm**:
+- Bề mặt nhỏ nhất: một cặp tham số, cùng luật với `GET /orders/revenue`; BE gần như không đổi.
+- Số khớp màn hình doanh thu theo cấu trúc.
+
+**Nhược điểm**:
+- Mỗi nơi gọi phải tự tính ngày cuối của tháng, quý và năm nhuận, và dễ lệch (cùng loại lỗi múi giờ và lịch mà spec này từng nêu khi cân nhắc để FE tự dựng file).
+- File không biết đó là quý hay tháng nên chỉ ghi được hai ngày, tên file cũng chỉ là hai ngày.
+- Không có chỗ nào ở BE kiểm "quý 4 là 01/10 đến 31/12".
+
+**Phương án C: `from` và `to` nhưng giá trị theo độ lớn** (`from=2026-11`, `from=2026-Q4`, `from=2026`), server tự nhận ra loại từ mẫu.
+
+**Ưu điểm**:
+- Chỉ hai tên tham số.
+
+**Nhược điểm**:
+- Loại kỳ ngầm trong mẫu giá trị, nên `from=2026-11&to=2026-11-30` (trộn độ lớn) cần luật riêng và dễ gây hiểu nhầm.
+- Khó kiểm từng mẫu và khó báo lỗi đúng chỗ; không rõ ràng như một `type` tường minh.
+
+### Lý giải
+
+Chọn phương án A vì hai lực nặng nhất: việc tính lịch phải đúng một chỗ và kiểm được (Phương án B đẩy nó sang mọi nơi gọi, đúng loại lỗi mà Option 2 của quyết định gốc đã bị loại vì nó), và file đi xa khỏi ứng dụng nên cần tự nói kỳ là gì bằng chữ ("quý 4/2026") chứ không chỉ hai ngày. Cái giá (bề mặt tham số lớn, thay đổi phá vỡ) được giảm bằng ba việc: mọi cách chọn chỉ là cách viết hai ngày nên số liệu giống hệt `dayRange` tương ứng (AC-13, một kiểm tra bắt mọi lỗi lịch), mọi tham số đều là chuỗi có mẫu cố định (không ép số), và việc đổi chỉ chạm phần chọn kỳ: bố cục sheet, số liệu và quyền giữ nguyên. Phương án C gọn hơn nhưng đổi sự rõ ràng lấy hai tên tham số ít hơn, mà ở đây tên rõ ràng là thứ giúp FE gọi đúng.
+
+Việc bỏ `days` (thay vì giữ làm loại thứ bảy) là điều bạn yêu cầu; cái giá là FE đang gọi `days` sẽ nhận 400 cho tới khi cập nhật, ghi ở Consequences và Follow-up.
+
+### Quyết định đã chốt trong buổi hỏi đáp (2026-12-01)
+
+| Câu hỏi | Chọn | Lý do một dòng | Phương án còn lại |
+|---|---|---|---|
+| Cách xử lý spec 0020 đã Accept | Sửa tại chỗ | Chỉ một spec nói về file xuất; hai spec sẽ mâu thuẫn ở AC-1 đến AC-3 | Spec mới 0023 giữ nguyên 0020; thay thế bằng spec mới |
+| Nội dung file với kỳ dài | Giữ một bảng theo gói cho cả kỳ | Số khớp tuyệt đối với màn hình của cùng hai ngày; chia theo tháng hay năm là việc riêng | Thêm sheet chia theo từng tháng |
+| Bốn kỳ `days` cũ | Bỏ (bạn ghi "bỏ cái hiện tại") | Một cách chọn kỳ duy nhất, không có hai đường song song | Giữ làm loại thứ bảy |
+
+### Các quyết định tôi tự chốt (mục RECOMMEND, bạn có thể đổi khi xác nhận)
+
+- **Tên loại và tham số**: `type` là `dayRange`, `month`, `quarter`, `monthRange`, `year`, `yearRange`; tham số riêng `from`/`to`, `month`, `year`+`quarter`, `fromMonth`/`toMonth`, `year`, `fromYear`/`toYear`. Phương án còn lại: dùng chung `from` và `to` đổi nghĩa theo `type`. Lý do: tên riêng cho từng loại nói rõ ý nghĩa và mỗi mẫu kiểm một chỗ.
+- **Tham số của loại khác bị từ chối (400)**, không bỏ qua im lặng. Phương án còn lại: bỏ qua. Lý do: gửi nhầm `from` cho `type=month` mà không báo sẽ cho ra một file của kỳ khác mà người gọi không biết.
+- **Quý dương lịch** (quý 1 là tháng 1 đến 3), `quarter` là `1` đến `4`. Phương án còn lại: quý theo năm tài chính. Lý do: dự án không có khái niệm năm tài chính để lấy nguồn.
+- **Kỳ đang diễn ra và kỳ ở tương lai đều hợp lệ.** Phương án còn lại: cắt kỳ ở hôm nay hoặc chặn kỳ tương lai. Lý do: đơn giản, nhất quán với "kỳ gồm cả hôm nay" của spec cũ, và `Xuất lúc` đã cho biết file chụp lúc nào.
+- **Không giới hạn độ dài kỳ** ngoài năm 2000 đến 2100 (cùng khoảng với các route thống kê). Phương án còn lại: trần như 366 ngày, 24 tháng, 5 năm. Lý do: file chỉ có số tổng hợp nên không có chuỗi theo ngày cần chặn như các màn thống kê; chi phí là một câu SQL quét `orders` mà chỉ admin gọi; đo ở Mốc 4, nếu chậm thì thêm trần ở một spec riêng.
+- **Không gửi tham số nào là 400 ở `type`** (không có mặc định). Phương án còn lại: mặc định tháng hiện tại hoặc 30 ngày. Lý do: một mặc định ngầm cho file tải về dễ bị hiểu nhầm kỳ; bạn đã bỏ mặc định cũ.
+- **`A3` luôn kết thúc bằng hai ngày thật của kỳ** (kèm nhãn "tháng", "quý", "năm" khi có), và tên file theo bảng ở index. Phương án còn lại: chỉ ghi nhãn. Lý do: hai ngày là thứ duy nhất để đối chiếu với `GET /orders/revenue?from&to`.
+- **Hai mốc mới**: Mốc 3 là mã (hàm kỳ, DTO, Service, controller), Mốc 4 là kiểm thật cộng tài liệu. Phương án còn lại: một mốc. Lý do: theo Skateboard và cùng nhịp với Mốc 1 và 2, để bạn review mã trước khi tốn công kiểm thật.
+- **Trạng thái spec về `In Progress` và hàng 30 mở lại**: Mốc 3 và 4 chưa build, nên spec không còn là "đã giao xong".

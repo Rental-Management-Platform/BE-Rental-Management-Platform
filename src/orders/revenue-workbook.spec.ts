@@ -15,6 +15,7 @@ import {
 } from './revenue-workbook';
 import type {
 	RevenueWorkbookData,
+	RevenueWorkbookPeriod,
 	RevenueWorkbookRow,
 } from './revenue-workbook';
 import { unzipXlsx } from './xlsx.fixtures';
@@ -485,7 +486,7 @@ describe('buildRevenueWorkbook: kiểu ô (spec 0020 AC-8)', () => {
 describe('buildRevenueWorkbook: thời gian hiển thị (spec 0020 AC-3, AC-4)', () => {
 	async function headerCells(
 		exportedAt: Date,
-		period = PERIOD,
+		period: RevenueWorkbookPeriod = PERIOD,
 	): Promise<{ a3: unknown; a4: unknown }> {
 		const sheet = (
 			await readBack(
@@ -526,6 +527,114 @@ describe('buildRevenueWorkbook: thời gian hiển thị (spec 0020 AC-3, AC-4)'
 			days: 1,
 		});
 		expect(a3).toBe('Kỳ: 30/11/2026 đến 30/11/2026 (1 ngày, giờ Việt Nam)');
+	});
+
+	it.each<[string, RevenueWorkbookPeriod, string]>([
+		[
+			'tháng',
+			{
+				from: '2026-11-01',
+				to: '2026-11-30',
+				days: 30,
+				label: 'tháng 11/2026',
+			},
+			'Kỳ: tháng 11/2026 (01/11/2026 đến 30/11/2026, 30 ngày, giờ Việt Nam)',
+		],
+		[
+			'quý',
+			{
+				from: '2026-10-01',
+				to: '2026-12-31',
+				days: 92,
+				label: 'quý 4/2026',
+			},
+			'Kỳ: quý 4/2026 (01/10/2026 đến 31/12/2026, 92 ngày, giờ Việt Nam)',
+		],
+		[
+			'khoảng tháng',
+			{
+				from: '2026-10-01',
+				to: '2026-12-31',
+				days: 92,
+				label: 'tháng 10/2026 đến tháng 12/2026',
+			},
+			'Kỳ: tháng 10/2026 đến tháng 12/2026 (01/10/2026 đến 31/12/2026, 92 ngày, giờ Việt Nam)',
+		],
+		[
+			'năm',
+			{
+				from: '2028-01-01',
+				to: '2028-12-31',
+				days: 366,
+				label: 'năm 2028',
+			},
+			'Kỳ: năm 2028 (01/01/2028 đến 31/12/2028, 366 ngày, giờ Việt Nam)',
+		],
+		[
+			'khoảng năm',
+			{
+				from: '2024-01-01',
+				to: '2026-12-31',
+				days: 1096,
+				label: 'năm 2024 đến năm 2026',
+			},
+			'Kỳ: năm 2024 đến năm 2026 (01/01/2024 đến 31/12/2026, 1096 ngày, giờ Việt Nam)',
+		],
+	])(
+		'A3 của kỳ %s có nhãn rồi hai ngày thật trong ngoặc (spec 0020 AC-4)',
+		async (_name, period, expected) => {
+			expect((await headerCells(EXPORTED_AT, period)).a3).toBe(expected);
+		},
+	);
+
+	it('nhãn null hay vắng (khoảng ngày) thì A3 chỉ có hai ngày, đúng như trước', async () => {
+		const noLabel = await headerCells(EXPORTED_AT, PERIOD);
+		const nullLabel = await headerCells(EXPORTED_AT, {
+			...PERIOD,
+			label: null,
+		});
+		expect(noLabel.a3).toBe(
+			'Kỳ: 24/11/2026 đến 30/11/2026 (7 ngày, giờ Việt Nam)',
+		);
+		expect(nullLabel.a3).toBe(noLabel.a3);
+	});
+
+	it('nhãn chỉ đổi dòng A3: các ô khác của khối đầu giữ nguyên', async () => {
+		const withLabel = (
+			await readBack(
+				await buildRevenueWorkbook(
+					dataOf(EXAMPLE_ROWS, {
+						period: {
+							from: '2026-10-01',
+							to: '2026-12-31',
+							days: 92,
+							label: 'quý 4/2026',
+						},
+					}),
+				),
+			)
+		).getWorksheet(REVENUE_SHEET_NAME)!;
+		const without = (
+			await readBack(await buildRevenueWorkbook(dataOf(EXAMPLE_ROWS)))
+		).getWorksheet(REVENUE_SHEET_NAME)!;
+		for (const address of [
+			'A1',
+			'A2',
+			'A4',
+			'A5',
+			'C5',
+			'A7',
+			'B7',
+			'C7',
+			'D7',
+		]) {
+			expect(withLabel.getCell(address).value).toEqual(
+				without.getCell(address).value,
+			);
+		}
+		expect(withLabel.getCell('A3').value).not.toEqual(
+			without.getCell('A3').value,
+		);
 	});
 });
 

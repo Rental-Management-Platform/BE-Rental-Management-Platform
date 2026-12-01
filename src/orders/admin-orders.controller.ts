@@ -79,7 +79,8 @@ export class AdminOrdersController {
 	}
 
 	/**
-	 * File `.xlsx` doanh thu theo gói của `days` ngày gần nhất (spec 0020). `Content-Type`, `Content-Disposition` và
+	 * File `.xlsx` doanh thu theo gói của một kỳ chọn bằng `type` (khoảng ngày, tháng, quý, khoảng tháng, năm, khoảng
+	 * năm; spec 0020, `days` đã bỏ từ 2026-12-01). `Content-Type`, `Content-Disposition` và
 	 * `Content-Length` chỉ đi qua tùy chọn của `StreamableFile`, SAU khi file đã dựng xong, KHÔNG qua `@Header`:
 	 * `@Header` đặt header cả khi handler ném lỗi và `res.json` của lỗi giữ nguyên `Content-Type` đã có, nên lỗi 400
 	 * sẽ mang nhãn xlsx (cùng bài học của `MediaController`). `Cache-Control` đi qua `@Header` vì đúng cả với lỗi.

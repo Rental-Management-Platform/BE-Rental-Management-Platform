@@ -1,7 +1,6 @@
 import { Workbook } from 'exceljs';
 import type { Border, Borders, Cell, Worksheet } from 'exceljs';
 import { APP_UTC_OFFSET_MS } from '../common/time/app-time-zone';
-import type { RevenueExportPeriod } from './revenue-export-period';
 
 /**
  * Dựng file Excel doanh thu theo gói (spec 0020 AC-4, AC-7 đến AC-9). ĐÂY LÀ NƠI DUY NHẤT `import` `exceljs`: hàm thuần
@@ -62,11 +61,22 @@ export interface RevenueWorkbookTotals {
 }
 
 /**
+ * Kỳ của file: hai ngày lịch giờ Việt Nam `YYYY-MM-DD` tính cả hai đầu, số ngày, và nhãn kỳ (`tháng 11/2026`, `quý 4/2026`,
+ * `năm 2026`, hai đầu của khoảng tháng hay năm). `label` vắng hay `null` (loại `dayRange`) thì `A3` chỉ có hai ngày.
+ */
+export interface RevenueWorkbookPeriod {
+	readonly from: string;
+	readonly to: string;
+	readonly days: number;
+	readonly label?: string | null;
+}
+
+/**
  * Dữ liệu thuần của file. `rows` đã sắp xếp đúng thứ tự hiển thị; `totals` là tổng của chính các dòng đó (nơi gọi cộng
  * một lần), được ghi vào `C5` và dòng tổng nên hai nơi không thể lệch nhau.
  */
 export interface RevenueWorkbookData {
-	readonly period: RevenueExportPeriod;
+	readonly period: RevenueWorkbookPeriod;
 	readonly exportedAt: Date;
 	readonly rows: readonly RevenueWorkbookRow[];
 	readonly totals: RevenueWorkbookTotals;
@@ -99,6 +109,19 @@ function setText(cell: Cell, value: string): void {
 	cell.value = value;
 }
 
+/**
+ * Dòng kỳ ở `A3` (spec 0020 AC-4). Luôn kết thúc bằng hai ngày thật của kỳ để đối chiếu với màn hình doanh thu:
+ * `Kỳ: dd/MM/yyyy đến dd/MM/yyyy (N ngày, giờ Việt Nam)` khi không có nhãn, ngược lại
+ * `Kỳ: <nhãn> (dd/MM/yyyy đến dd/MM/yyyy, N ngày, giờ Việt Nam)`.
+ */
+function periodLine(period: RevenueWorkbookPeriod): string {
+	const dates = `${toDisplayDate(period.from)} đến ${toDisplayDate(period.to)}`;
+	if (period.label === undefined || period.label === null) {
+		return `Kỳ: ${dates} (${period.days} ngày, giờ Việt Nam)`;
+	}
+	return `Kỳ: ${period.label} (${dates}, ${period.days} ngày, giờ Việt Nam)`;
+}
+
 function writeHeader(sheet: Worksheet, data: RevenueWorkbookData): void {
 	const { period, exportedAt, totals } = data;
 	const title = sheet.getCell('A1');
@@ -108,10 +131,7 @@ function writeHeader(sheet: Worksheet, data: RevenueWorkbookData): void {
 		sheet.getCell('A2'),
 		'Số liệu từ thanh toán thử, chưa phải tiền thật',
 	);
-	setText(
-		sheet.getCell('A3'),
-		`Kỳ: ${toDisplayDate(period.from)} đến ${toDisplayDate(period.to)} (${period.days} ngày, giờ Việt Nam)`,
-	);
+	setText(sheet.getCell('A3'), periodLine(period));
 	setText(
 		sheet.getCell('A4'),
 		`Xuất lúc: ${toDisplayDateTime(exportedAt)} (giờ Việt Nam)`,
