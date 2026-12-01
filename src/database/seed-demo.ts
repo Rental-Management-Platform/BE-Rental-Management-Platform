@@ -19,6 +19,7 @@ import {
 	DEMO_TENANTS,
 } from './demo/demo-data';
 import { renderScene } from './demo/demo-images';
+import { DEMO_NOTIFICATION_KEY_PREFIX } from './demo/demo-notifications';
 import { loadEnvFile } from './load-env';
 import { SEED_PLANS } from './seed-plans';
 
@@ -68,6 +69,9 @@ async function writeImages(
  * Xóa mọi thứ thuộc các tài khoản demo (nhận ra bằng đuôi email), theo thứ tự các khóa ngoại cho phép, và trả
  * khóa ảnh của chúng để xóa tệp sau khi giao dịch đã xong. Cũng xóa lượt lưu, theo dõi, cuộc trò chuyện (kèm tin
  * nhắn), đánh giá chủ trọ, đánh giá phòng, báo cáo tin và lượt xem theo ngày của người thật trỏ vào tin hay chủ trọ demo, vì các dòng đó mất chỗ trỏ tới.
+ * Thông báo và công tắc thông báo (spec 0021) của chính các tài khoản demo cũng bị xóa, trước khi xóa tài khoản vì khóa
+ * ngoại tới `users` là RESTRICT; thông báo của tài khoản không phải demo (kể cả admin thật) còn nguyên, trừ các dòng
+ * mẫu mang nhãn `demo:` mà `main` xóa riêng.
  */
 async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 	const users = await tx.user.findMany({
@@ -200,6 +204,14 @@ async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
 	await tx.property.deleteMany({ where: { id: { in: propertyIds } } });
 	await tx.subscription.deleteMany({ where: { userId: { in: userIds } } });
 	await tx.order.deleteMany({ where: { userId: { in: userIds } } });
+	// Thông báo và công tắc (spec 0021): khóa ngoại tới `users` là RESTRICT, quên bước này thì `--reset` hỏng với
+	// `notifications_recipient_id_fk` hay `notification_preferences_user_id_fk` ngay khi tài khoản demo có một dòng.
+	await tx.notification.deleteMany({
+		where: { recipientId: { in: userIds } },
+	});
+	await tx.notificationPreference.deleteMany({
+		where: { userId: { in: userIds } },
+	});
 	await tx.user.deleteMany({ where: { id: { in: userIds } } });
 	return images.map((image) => image.storageKey);
 }
@@ -210,7 +222,9 @@ async function deleteDemoData(tx: Prisma.TransactionClient): Promise<string[]> {
  * chủ trọ và các cuộc trò chuyện làm bằng chứng cho chúng. Nội dung nằm ở `demo/demo-data.ts` và
  * `demo/demo-reviews.ts`, mốc thời gian tính từ lúc chạy. Cần `npm run seed` chạy trước (phường, tiện ích, gói mẫu
  * và admin). Chạy lại khi đã có dữ liệu demo thì dừng; thêm `--reset` để xóa dữ liệu demo cũ rồi tạo lại (làm mới
- * mốc thời gian). Chỉ đụng tài khoản có email đuôi `@demo.example.com`.
+ * mốc thời gian). Chỉ đụng tài khoản có email đuôi `@demo.example.com`, với MỘT ngoại lệ có chủ ý ở bảng `notifications`:
+ * vài thông báo mẫu `order_paid` ghi cho admin thật đầu tiên (bộ demo không có admin riêng), khóa chống trùng bắt đầu
+ * bằng `demo:`; `--reset` (và cả lần nạp lại khi tài khoản demo đã bị xóa tay) chỉ xóa đúng các dòng mang nhãn đó.
  */
 async function main(): Promise<void> {
 	loadEnvFile();
@@ -333,6 +347,15 @@ async function main(): Promise<void> {
 		try {
 			removedKeys = await prisma.$transaction(
 				async (tx) => {
+					// Thông báo mẫu của admin thật (nhãn `demo:`) luôn bị xóa trước khi nạp lại, kể cả khi tài khoản demo đã
+					// bị xóa tay: không thì chúng nằm lại và trỏ vào đơn không còn.
+					await tx.notification.deleteMany({
+						where: {
+							dedupeKey: {
+								startsWith: DEMO_NOTIFICATION_KEY_PREFIX,
+							},
+						},
+					});
 					const old = existing > 0 ? await deleteDemoData(tx) : [];
 					await tx.user.createMany({ data: rows.users });
 					await tx.property.createMany({ data: rows.properties });
@@ -369,6 +392,10 @@ async function main(): Promise<void> {
 					await tx.listingDailyView.createMany({
 						data: rows.listingDailyViews,
 					});
+					// Thông báo mẫu (spec 0021 AC-20): người nhận là chủ trọ demo vừa tạo và admin thật đã có sẵn.
+					await tx.notification.createMany({
+						data: rows.notifications,
+					});
 					return old;
 				},
 				{ timeout: 60_000, maxWait: 10_000 },
@@ -383,7 +410,7 @@ async function main(): Promise<void> {
 			(listing) => listing.status === 'visible',
 		).length;
 		console.log(
-			`Dữ liệu demo${existing > 0 ? ' (đã làm mới)' : ''}: ${rows.users.length} tài khoản (${DEMO_LANDLORDS.length} chủ trọ, ${DEMO_TENANTS.length} người tìm trọ), ${rows.properties.length} nhà trọ, ${rows.listings.length} tin (${publicNow} đang ở trạng thái hiện), ${rows.listingImages.length} ảnh, ${rows.orders.length} đơn, ${rows.subscriptions.length} kỳ gói, ${rows.follows.length} lượt theo dõi, ${rows.favorites.length} tin đã lưu, ${rows.reviews.length} đánh giá chủ trọ (${rows.reviews.filter((review) => review.status === 'hidden_by_admin').length} bị admin ẩn), ${rows.listingReviews.length} đánh giá phòng (${rows.listingReviews.filter((review) => review.status === 'hidden_by_admin').length} bị admin ẩn), ${rows.conversations.length} cuộc trò chuyện, ${rows.listingDailyViews.length} dòng lượt xem theo ngày.`,
+			`Dữ liệu demo${existing > 0 ? ' (đã làm mới)' : ''}: ${rows.users.length} tài khoản (${DEMO_LANDLORDS.length} chủ trọ, ${DEMO_TENANTS.length} người tìm trọ), ${rows.properties.length} nhà trọ, ${rows.listings.length} tin (${publicNow} đang ở trạng thái hiện), ${rows.listingImages.length} ảnh, ${rows.orders.length} đơn, ${rows.subscriptions.length} kỳ gói, ${rows.follows.length} lượt theo dõi, ${rows.favorites.length} tin đã lưu, ${rows.reviews.length} đánh giá chủ trọ (${rows.reviews.filter((review) => review.status === 'hidden_by_admin').length} bị admin ẩn), ${rows.listingReviews.length} đánh giá phòng (${rows.listingReviews.filter((review) => review.status === 'hidden_by_admin').length} bị admin ẩn), ${rows.conversations.length} cuộc trò chuyện, ${rows.listingDailyViews.length} dòng lượt xem theo ngày, ${rows.notifications.length} thông báo mẫu (${rows.notifications.filter((item) => item.readAt === null).length} chưa đọc; admin đầu tiên nhận các thông báo đơn mua gói).`,
 		);
 		for (const warning of warnings) console.warn(`Cảnh báo: ${warning}`);
 		console.log(

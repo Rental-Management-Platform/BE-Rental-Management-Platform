@@ -1,7 +1,7 @@
 # 0021. Thông báo trong app cho chủ trọ và admin
 
 **Date**: 2026-12-01
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

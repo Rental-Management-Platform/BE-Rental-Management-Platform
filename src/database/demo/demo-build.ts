@@ -26,6 +26,7 @@ import {
 	DEMO_CHATS,
 	DEMO_REVIEWS,
 } from './demo-reviews';
+import { buildDemoNotifications } from './demo-notifications';
 import { DEMO_ROOM_REVIEWS } from './demo-room-reviews';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -102,6 +103,11 @@ export interface DemoRows {
 	readonly listingReviews: Prisma.ListingReviewCreateManyInput[];
 	/** Lượt xem theo ngày giờ Việt Nam của từng tin (spec 0016), bảng `listing_daily_views`; tổng mỗi tin bằng `view_count`. */
 	readonly listingDailyViews: Prisma.ListingDailyViewCreateManyInput[];
+	/**
+	 * Thông báo mẫu (spec 0021 AC-20), bảng `notifications`: chủ trọ demo nhận bốn loại, admin thật đầu tiên nhận
+	 * `order_paid`; khóa chống trùng bắt đầu bằng `DEMO_NOTIFICATION_KEY_PREFIX`. Dựng từ các dòng ở trên, xem `demo-notifications.ts`.
+	 */
+	readonly notifications: Prisma.NotificationCreateManyInput[];
 }
 
 export function demoEmail(emailName: string): string {
@@ -217,6 +223,7 @@ export function buildDemoRows(
 		reviews: [],
 		listingReviews: [],
 		listingDailyViews: [],
+		notifications: [],
 	};
 
 	const usedCodes = new Set<string>();
@@ -867,6 +874,12 @@ export function buildDemoRows(
 			now,
 			createRng(DAILY_VIEWS_SEED),
 		),
+	);
+
+	// ----- thông báo mẫu (spec 0021 AC-20) -----
+	// Dựng SAU CÙNG từ các dòng đã dựng ở trên và không dùng bộ số ngẫu nhiên nào, nên không đổi số nào của phần trên.
+	rows.notifications.push(
+		...buildDemoNotifications(rows, input.adminId, now),
 	);
 
 	return rows;

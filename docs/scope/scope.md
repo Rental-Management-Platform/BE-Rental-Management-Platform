@@ -46,7 +46,7 @@ _Đây là các khuyến nghị để việc làm gọn gàng, không phải yê
 | 28 | Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy | Release 28 | planned |
 | 29 | Báo cáo tin có nội dung không phù hợp | Release 29 | done |
 | 30 | Admin: xuất Excel doanh thu theo gói | Release 30 | done |
-| 31 | Thông báo trong app cho chủ trọ và admin | Release 31 | in-progress |
+| 31 | Thông báo trong app cho chủ trọ và admin | Release 31 | done |
 | 23 | Đóng gói Docker và phát hành | Release 23 | planned |
 
 ## Foundations (đã có)
@@ -374,13 +374,13 @@ Spec [0020](../specs/0020-admin-revenue-excel-export/index.md) (12 AC, 2 mốc, 
 
 ## Release 31: thông báo trong app
 
-### 31. Thông báo trong app cho chủ trọ và admin · in-progress
+### 31. Thông báo trong app cho chủ trọ và admin · done
 Hiện chủ trọ chỉ biết tin bị ẩn, có người theo dõi hay có đánh giá khi tự mở trang, và admin chỉ biết có báo cáo hay đơn mua gói khi tự mở màn hình quản lý. Theo yêu cầu của bạn ngày 2026-12-01, thêm thông báo trong app: một danh sách có số chưa đọc, FE hỏi lại để cập nhật. Chủ trọ nhận thông báo khi admin ẩn tin của họ (kèm lý do, hàng 8), khi có người theo dõi mới (hàng 11), và khi có đánh giá mới, cả đánh giá chủ trọ (hàng 22) lẫn đánh giá phòng (hàng 24) theo lựa chọn của bạn. Admin nhận thông báo khi một tin bị báo cáo, cho biết tin nào của chủ trọ nào (hàng 29), và khi một chủ trọ mua gói, mà `/scope` hiểu là đơn thành `paid` (hàng 10). Tính năng có chỗ để người dùng bật hay tắt thông báo; tắt theo từng loại hay tắt chung, và tắt rồi thì thông báo bị bỏ hay vẫn được giữ mà không báo, là việc `/architect` quyết. Kênh chỉ là trong app, không email, không đẩy thời gian thực (bạn chọn). Các spec 0005, 0006, 0013, 0014 và 0019 từng hoãn thông báo vì "cần việc nền", nhưng mọi sự kiện ở đây xảy ra ngay trong một request có sẵn, nên có thể ghi thông báo cùng lúc; `/architect` cân lại điều này. Hàng này chạm sáu module đã xong (hàng 8, 10, 11, 22, 24, 29), nên khi build `/develop` phải hỏi bạn trước khi chạm từng module. Người tìm trọ chưa nhận thông báo nào trong hàng này vì bạn chưa yêu cầu.
 **Done when:** chủ trọ nhận được thông báo trong app khi admin ẩn tin của họ (kèm lý do), khi có người theo dõi mới, khi có đánh giá chủ trọ mới và khi có đánh giá phòng mới; admin nhận được thông báo khi một tin bị báo cáo (nêu tin nào và của chủ trọ nào) và khi một chủ trọ mua gói thành công; mỗi người xem được danh sách thông báo của chính mình có phân trang, thấy số chưa đọc, đánh dấu đã đọc được, và không xem được thông báo của người khác; mỗi người bật hay tắt được thông báo, tắt rồi thì không nhận thêm thông báo mới; bấm theo dõi lặp lại hay bấm thanh toán hai lần không sinh thông báo thừa; thông báo không lộ mật khẩu hay mã băm.
 - [x] Design it (spec): `/architect notifications`
-- [ ] Build it: `/develop notifications`
+- [x] Build it: `/develop notifications`
    - [x] Mốc 1: lõi và hai nơi sẵn giao dịch: migration hai bảng kèm quyền `notification` mặc định cho chủ trọ, sáu route (danh sách, số chưa đọc, đánh dấu đã đọc, đọc hết, đọc và đổi công tắc), `NotificationsWriter`, thông báo khi admin ẩn tin (chủ trọ) và khi đơn thành `paid` (admin), kiểm thật, điều khiển âm, đo một lần và tài liệu FE (AC-1, AC-6 đến AC-19, AC-21); chạm `src/listings/` và `src/orders/` sau khi bạn đồng ý
-   - [ ] Mốc 2: bốn nơi còn lại và dữ liệu demo: bọc theo dõi, đánh giá chủ trọ, đánh giá phòng và báo cáo vào giao dịch ngắn rồi ghi bốn loại còn lại, thông báo mẫu trong `seed:demo` cùng bước xóa trong `--reset`, kiểm thật, điều khiển âm và tài liệu FE (AC-2 đến AC-5, AC-7, AC-15, AC-19, AC-20, AC-21); chạm `src/landlords/`, `src/reviews/`, `src/listing-reviews/`, `src/listing-reports/` và `src/database/seed-demo.ts` sau khi bạn đồng ý
+   - [x] Mốc 2: bốn nơi còn lại và dữ liệu demo: bọc theo dõi, đánh giá chủ trọ, đánh giá phòng và báo cáo vào giao dịch ngắn rồi ghi bốn loại còn lại, thông báo mẫu trong `seed:demo` cùng bước xóa trong `--reset`, kiểm thật, điều khiển âm và tài liệu FE (AC-2 đến AC-5, AC-7, AC-15, AC-19, AC-20, AC-21); chạm `src/landlords/`, `src/reviews/`, `src/listing-reviews/`, `src/listing-reports/` và `src/database/seed-demo.ts` sau khi bạn đồng ý
 Spec [0021](../specs/0021-in-app-notifications/index.md) (21 AC, 2 mốc, nội dung đã được bạn Accept ngày 2026-12-01; trạng thái spec đi theo tính năng) · code in `src/notifications/`, `src/common/`, `src/listings/`, `src/orders/`, `src/landlords/`, `src/reviews/`, `src/listing-reviews/`, `src/listing-reports/`, `src/database/`, `prisma/` · tài liệu in `docs/api/`
 
 ## Release 23: đóng gói Docker và phát hành
