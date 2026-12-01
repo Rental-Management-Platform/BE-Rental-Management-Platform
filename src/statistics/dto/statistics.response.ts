@@ -1,6 +1,6 @@
 import type { MembershipResponse } from '../../memberships/dto/membership.response';
 import type { ListingStatus } from '../../listings/listing-status';
-import type { Metric, RateMetric } from '../stat-metric';
+import type { Metric, RateMetric } from '../../common/statistics/stat-metric';
 
 /** Khoảng ngày đã chốt (spec 0017 AC-2, AC-3): ngày lịch giờ Việt Nam `YYYY-MM-DD`, không bao giờ `null`. */
 export interface StatisticsPeriodResponse {

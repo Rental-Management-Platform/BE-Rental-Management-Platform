@@ -1,4 +1,4 @@
-import type { Metric } from '../stat-metric';
+import type { Metric } from '../../common/statistics/stat-metric';
 import type { StatisticsPeriodResponse } from './statistics.response';
 
 /** Tài khoản chưa xóa mềm của một loại (hay của cả nền tảng) theo trạng thái; `total` luôn bằng `active + locked` (spec 0018 AC-4). */

@@ -16,8 +16,8 @@ import type {
 	WardCountRow,
 } from './admin-overview.repository';
 import type { PeriodSplit } from './statistics.mapper';
-import { toMetric } from './stat-metric';
-import type { ResolvedStatPeriod } from './stat-period';
+import { toMetric } from '../common/statistics/stat-metric';
+import type { ResolvedStatPeriod } from '../common/statistics/stat-period';
 
 /**
  * Khối `accounts` (spec 0018 AC-4, AC-5). Ba loại luôn có mặt (loại không có dòng nào là `0, 0, 0`). Chỉ hai trạng thái

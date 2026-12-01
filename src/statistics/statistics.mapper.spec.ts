@@ -1,4 +1,4 @@
-import { resolveStatPeriod } from './stat-period';
+import { resolveStatPeriod } from '../common/statistics/stat-period';
 import {
 	splitByPeriod,
 	toListingBuckets,

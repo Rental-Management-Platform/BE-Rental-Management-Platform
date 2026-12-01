@@ -43,7 +43,7 @@ _Đây là các khuyến nghị để việc làm gọn gàng, không phải yê
 | 25 | Lượt xem theo ngày | Release 25 | done |
 | 26 | Thống kê cho chủ trọ | Release 26 | done |
 | 27 | Admin: thống kê tổng quan | Release 27 | done |
-| 28 | Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy | Release 28 | planned |
+| 28 | Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy | Release 28 | done |
 | 29 | Báo cáo tin có nội dung không phù hợp | Release 29 | done |
 | 30 | Admin: xuất Excel doanh thu theo gói | Release 30 | done |
 | 31 | Thông báo trong app cho chủ trọ và admin | Release 31 | done |
@@ -345,10 +345,14 @@ Spec [0018](../specs/0018-admin-overview-statistics/index.md) (16 AC, 2 mốc, �
 
 ## Release 28: doanh thu theo chủ trọ cho admin
 
-### 28. Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy · needs a decision
-Hàng 17 mới cho doanh thu tổng, theo gói, theo ngày hoặc tháng. Thêm ba mục đã hoãn ở spec 0010: doanh thu theo từng chủ trọ (chủ trọ chi nhiều nhất trước), đếm đơn chờ và đơn hủy, và so sánh với kỳ liền trước do BE tính sẵn. Mở rộng `GET /orders/revenue` hay thêm route mới, và việc sửa spec 0010 đã Accept, là việc `/architect` quyết. Vẫn là tiền của thanh toán thử.
+### 28. Admin: doanh thu theo chủ trọ, đơn chờ và đơn hủy · done
+Hàng 17 mới cho doanh thu tổng, theo gói, theo ngày hoặc tháng. Thêm ba mục đã hoãn ở spec 0010: doanh thu theo từng chủ trọ (chủ trọ chi nhiều nhất trước), đếm đơn chờ và đơn hủy, và so sánh với kỳ liền trước do BE tính sẵn. Đã thiết kế đầy đủ ở spec 0022 (16 AC, 2 mốc), bạn Accept nội dung ngày 2026-12-01: hai route chỉ đọc mới, `GET /orders/statistics` (bốn con số là doanh thu, đơn đã trả, đơn chờ, đơn hủy, mỗi số kèm kỳ trước và phần trăm đổi) và `GET /orders/revenue/landlords` (xếp hạng chủ trọ theo doanh thu, phân trang, mỗi dòng kèm kỳ trước, tỉ trọng, lần trả gần nhất và gói đang dùng); hai route cũ và file Excel không đổi; khoảng ngày theo luật của `GET /me/statistics` (mặc định 30 ngày, tối đa 366, kỳ trước cùng độ dài ngay trước); doanh thu theo ngày trả, đơn chờ và đơn hủy theo ngày tạo và trạng thái hiện tại; chỉ chủ trọ có đơn trả trong kỳ mới có dòng; mỗi route một câu SQL; quyền `order:report` kèm `@FreshAuth()`, không bảng, migration hay quyền mới; chuyển `stat-period.ts` và `stat-metric.ts` sang `src/common/statistics/` (bạn đã đồng ý động vào `src/statistics/`). Vẫn là tiền của thanh toán thử.
 **Done when:** admin xem được doanh thu theo từng chủ trọ trong khoảng ngày trả, số đơn chờ và đơn hủy trong khoảng ngày tạo, cùng số kỳ trước và phần trăm đổi của doanh thu và số đơn; các tổng vẫn bằng nhau và khớp phép cộng tay; những trường FE đang dùng ở `GET /orders/revenue` và `GET /orders/all` không đổi.
-- [ ] Design it (spec): `/architect admin revenue by landlord`
+- [x] Design it (spec): `/architect admin revenue by landlord`
+- [x] Build it: `/develop admin revenue by landlord`
+   - [x] Mốc 1: bốn con số kèm kỳ trước: chuyển `stat-period.ts` và `stat-metric.ts` sang `src/common/statistics/`, `GET /orders/statistics` (khoảng ngày giờ Việt Nam, doanh thu và đơn đã trả theo ngày trả, đơn chờ và đơn hủy theo ngày tạo, kỳ trước và phần trăm đổi), kiểm thật, `EXPLAIN` và tài liệu FE (AC-1 đến AC-6, AC-12 đến AC-16); đã build và chạy thật trên DB thử 2026-12-01 (65 kiểm tra có oracle độc lập, 15 điều khiển âm đều bị bắt, 3 điều trung tính xanh, so bản `HEAD` 37 phản hồi giống hệt, 3505 bài unit; `EXPLAIN` ở 50 nghìn đơn đo và bỏ qua có chủ ý: khoảng 60 mili giây mỗi lần gọi); `verify.md` đã lưu; tài liệu FE mục 6.47
+   - [x] Mốc 2: bảng xếp hạng chủ trọ: `GET /orders/revenue/landlords` (phân trang, `summary`, kỳ trước, tỉ trọng, lần trả gần nhất, gói đang dùng), kiểm thật, `EXPLAIN` và tài liệu FE (AC-7 đến AC-11, rà lại AC-12, AC-13, AC-16); đã build và chạy thật trên DB thử 2026-12-01 (104 kiểm tra có oracle độc lập, 23 điều khiển âm đều bị bắt, 3 điều trung tính xanh sau khi sửa `lastPaidAt` lệch múi giờ phiên, so bản `HEAD` 37 phản hồi giống hệt, 3608 bài unit; `EXPLAIN` ở 50 nghìn đơn của 1.010 chủ trọ đo và bỏ qua có chủ ý: khoảng 16 đến 26 mili giây ở 30 ngày và 44 mili giây ở 366 ngày); `verify.md` đã lưu; tài liệu FE mục 6.48
+Spec [0022](../specs/0022-admin-revenue-by-landlord/index.md) (16 AC, 2 mốc, nội dung đã được bạn Accept ngày 2026-12-01; trạng thái spec đi theo tính năng) · code in `src/orders/`, `src/common/statistics/`, `src/statistics/` · tài liệu in `docs/api/`
 
 ## Release 29: báo cáo tin không phù hợp
 
@@ -418,6 +422,7 @@ Ngoài phạm vi bản này, giữ lại để kế hoạch trung thực.
 - **Hoãn từ spec 0020 (2026-11-30)**: xuất CSV, sheet doanh thu theo từng ngày, chọn `from` và `to` tự do cho file xuất, server đặt tên file (cần thêm `exposedHeaders` ở CORS trong `src/app.factory.ts`), xuất danh sách đơn của `GET /orders/all` (có tên và email chủ trọ nên cần quyết định riêng), nhật ký đọc và giới hạn tần suất cho route xuất, bỏ dòng ghi chú thanh toán thử khi có thanh toán thật; doanh thu theo chủ trọ và so với kỳ trước đã nằm ở hàng 28 · needs a decision
 - **Hoãn từ spec 0019 (2026-11-30)**: bản chụp nội dung tin lúc bị báo, thông báo cho admin (đã vào hàng 31 ngày 2026-12-01), người báo hay chủ trọ (cần việc nền), rút lại báo cáo, đóng hàng loạt mọi báo cáo đang mở của một tin, tự ẩn tin khi đủ N người báo, báo cáo đánh giá, tin nhắn hay người dùng, dữ liệu mẫu báo cáo trong `seed:demo`, điểm uy tín của người báo, đếm báo cáo trong thống kê tổng quan của admin, chỉ mục cho `listingId` trên mọi trạng thái, tham số `sort`, cờ "đã báo" ngay trên chi tiết tin, mở lại báo cáo đã đóng, cho chủ trọ biết tin của họ bị báo · needs a decision
 - **Hoãn từ hàng 31 và spec 0021 (2026-12-01)**: email và đẩy thời gian thực cho thông báo (bạn chọn chỉ trong app), thông báo cho người tìm trọ, thông báo cho chủ trọ khi đánh giá bị ẩn, khi tin được gỡ ẩn hoặc khi tin của họ bị báo, cảnh báo admin khi một tin bị nhiều báo cáo cùng lúc, thông báo admin về tài khoản mới, xóa thông báo, lọc theo loại, đánh dấu nhiều id một lần, giữ hay dọn thông báo cũ, bù thông báo đã lỡ khi bật lại, backfill sự kiện cũ, thông báo theo thời gian (sắp hết gói hay dùng thử) và thông báo cho người theo dõi khi chủ trọ đăng tin mới (cần việc nền) · needs a decision
+- **Hoãn từ spec 0022 (2026-12-01)**: sheet theo chủ trọ trong file Excel của spec 0020, số chủ trọ đang trả kèm kỳ trước ở `GET /orders/statistics`, lọc bảng xếp hạng theo gói, tham số `sort`, tách đơn hủy theo lý do, danh sách chủ trọ đã rời đi (trả ở kỳ trước mà không trả ở kỳ này), chuỗi theo ngày của đơn chờ và đơn hủy, chỉ mục cho `paid_at` và `created_at`, giới hạn tần suất và nhật ký đọc cho hai route · needs a decision
 
 ## Legend
 

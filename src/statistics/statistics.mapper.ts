@@ -11,8 +11,8 @@ import type {
 	ListingCounts,
 	TopListingRow,
 } from './statistics.repository';
-import { toMetric } from './stat-metric';
-import type { ResolvedStatPeriod } from './stat-period';
+import { toMetric } from '../common/statistics/stat-metric';
+import type { ResolvedStatPeriod } from '../common/statistics/stat-period';
 
 /** Phần `period` của phản hồi: bỏ danh sách `dates` chỉ dùng để dựng chuỗi. */
 export function toPeriodResponse(

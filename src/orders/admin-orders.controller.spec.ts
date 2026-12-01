@@ -11,6 +11,7 @@ import { createValidationPipe } from '../common/errors/create-validation-pipe';
 import { requestIdMiddleware } from '../common/errors/request-id.middleware';
 import { RATE_LIMIT_GROUP_KEY } from '../common/rate-limit/rate-limited.decorator';
 import { PlansRepository } from '../plans/plans.repository';
+import { AdminOrderStatisticsService } from './admin-order-statistics.service';
 import { AdminOrdersController } from './admin-orders.controller';
 import { AdminOrdersService } from './admin-orders.service';
 import { OrdersController } from './orders.controller';
@@ -21,8 +22,14 @@ import { unzipXlsx } from './xlsx.fixtures';
 
 const ORDER_ID = '0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8d03';
 
-describe.each(['listAll', 'revenue', 'revenueExport'])(
-	'AdminOrdersController.%s: khai báo route (spec 0010 AC-9, AC-10, spec 0020 AC-10)',
+describe.each([
+	'listAll',
+	'revenue',
+	'revenueExport',
+	'statistics',
+	'revenueByLandlord',
+])(
+	'AdminOrdersController.%s: khai báo route (spec 0010 AC-9, AC-10, spec 0020 AC-10, spec 0022 AC-12)',
 	(name) => {
 		const handler = Reflect.get(
 			AdminOrdersController.prototype,
@@ -79,6 +86,8 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 		app: INestApplication<App>;
 		listAll: jest.Mock;
 		revenue: jest.Mock;
+		statistics: jest.Mock;
+		revenueByLandlord: jest.Mock;
 		getOwn: jest.Mock;
 	}
 
@@ -104,11 +113,48 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 				series: [],
 			}),
 		);
+		const statistics = jest.fn(() =>
+			Promise.resolve({
+				period: {
+					from: '2026-11-02',
+					to: '2026-12-01',
+					days: 30,
+					previousFrom: '2026-10-03',
+					previousTo: '2026-11-01',
+					timeZone: 'Asia/Ho_Chi_Minh',
+				},
+				revenue: { value: 0, previous: 0, changePercent: null },
+				paidOrders: { value: 0, previous: 0, changePercent: null },
+				pendingOrders: { value: 0, previous: 0, changePercent: null },
+				cancelledOrders: { value: 0, previous: 0, changePercent: null },
+			}),
+		);
+		const revenueByLandlord = jest.fn(() =>
+			Promise.resolve({
+				period: {
+					from: '2026-11-02',
+					to: '2026-12-01',
+					days: 30,
+					previousFrom: '2026-10-03',
+					previousTo: '2026-11-01',
+					timeZone: 'Asia/Ho_Chi_Minh',
+				},
+				items: [],
+				total: 0,
+				page: 1,
+				pageSize: 20,
+				summary: { paidCount: 0, paidAmount: 0 },
+			}),
+		);
 		const getOwn = jest.fn(() => Promise.resolve({ id: ORDER_ID }));
 		const moduleRef = await Test.createTestingModule({
 			controllers: controllers as never[],
 			providers: [
 				{ provide: AdminOrdersService, useValue: { listAll, revenue } },
+				{
+					provide: AdminOrderStatisticsService,
+					useValue: { statistics, revenueByLandlord },
+				},
 				{ provide: OrdersService, useValue: { getOwn } },
 			],
 		}).compile();
@@ -117,7 +163,7 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 		app.useGlobalFilters(new AllExceptionsFilter());
 		app.useGlobalPipes(createValidationPipe());
 		await app.init();
-		return { app, listAll, revenue, getOwn };
+		return { app, listAll, revenue, statistics, revenueByLandlord, getOwn };
 	}
 
 	it('gọi thật: GET /orders/all và GET /orders/revenue trả 200 chứ không phải 400 INVALID_ID, và GET /orders/:id của chủ sở hữu vẫn chạy', async () => {
@@ -149,19 +195,24 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 		}
 	});
 
-	it('đối chứng: đảo thứ tự thì cả hai route admin bị :id bắt nhầm thành 400 INVALID_ID (đây là lỗi test này canh giữ)', async () => {
-		const { app, listAll, revenue } = await boot([
+	it('đối chứng: đảo thứ tự thì cả ba route admin bị :id bắt nhầm thành 400 INVALID_ID (đây là lỗi test này canh giữ)', async () => {
+		const { app, listAll, revenue, statistics } = await boot([
 			OrdersController,
 			AdminOrdersController,
 		]);
 		try {
-			for (const path of ['/orders/all', '/orders/revenue']) {
+			for (const path of [
+				'/orders/all',
+				'/orders/revenue',
+				'/orders/statistics',
+			]) {
 				const res = await request(app.getHttpServer()).get(path);
 				expect(res.status).toBe(400);
 				expect((res.body as { code?: string }).code).toBe('INVALID_ID');
 			}
 			expect(listAll).not.toHaveBeenCalled();
 			expect(revenue).not.toHaveBeenCalled();
+			expect(statistics).not.toHaveBeenCalled();
 		} finally {
 			await app.close();
 		}
@@ -208,6 +259,203 @@ describe('thứ tự controller trong OrdersModule (spec 0010 AC-10)', () => {
 			await app.close();
 		}
 	});
+
+	it('GET /orders/statistics trả 200 chứ không phải 400 INVALID_ID, có Cache-Control: private, no-store, và không động tới GET /orders/:id (spec 0022 AC-14)', async () => {
+		const { app, statistics, getOwn } = await boot(declared);
+		try {
+			const res = await request(app.getHttpServer()).get(
+				'/orders/statistics',
+			);
+			expect(res.status).toBe(200);
+			expect(res.headers['cache-control']).toBe('private, no-store');
+			expect((res.body as { period?: unknown }).period).toBeDefined();
+			expect(statistics).toHaveBeenCalledTimes(1);
+			expect(getOwn).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('GET /orders/statistics: from và to tới Service nguyên văn, không gửi thì undefined (điền mặc định là việc của Service)', async () => {
+		const { app, statistics } = await boot(declared);
+		try {
+			await request(app.getHttpServer()).get(
+				'/orders/statistics?from=2026-11-02&to=2026-12-01',
+			);
+			await request(app.getHttpServer()).get('/orders/statistics');
+			const calls = statistics.mock.calls as unknown as [
+				{ from?: string; to?: string },
+				Date,
+			][];
+			expect(calls[0][0].from).toBe('2026-11-02');
+			expect(calls[0][0].to).toBe('2026-12-01');
+			expect(calls[1][0].from).toBeUndefined();
+			expect(calls[1][0].to).toBeUndefined();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('GET /orders/statistics: now lấy một lần ở controller, là một Date, và truyền nguyên cho Service', async () => {
+		const { app, statistics } = await boot(declared);
+		try {
+			const before = Date.now();
+			await request(app.getHttpServer()).get('/orders/statistics');
+			const after = Date.now();
+			expect(statistics).toHaveBeenCalledTimes(1);
+			const calls = statistics.mock.calls as unknown as [unknown, Date][];
+			expect(calls[0][1]).toBeInstanceOf(Date);
+			expect(calls[0][1].getTime()).toBeGreaterThanOrEqual(before);
+			expect(calls[0][1].getTime()).toBeLessThanOrEqual(after);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it.each([
+		['from=2026-02-30', ['from']],
+		['to=21/12/2026', ['to']],
+		['from=1999-12-31', ['from']],
+		['groupBy=day', ['groupBy']],
+		['status=paid', ['status']],
+		['sort=asc', ['sort']],
+		['days=30', ['days']],
+		['page=2&pageSize=51', ['page', 'pageSize']],
+		['landlordId=abc&planId=abc', ['landlordId', 'planId']],
+		['from=2026-02-30&groupBy=day', ['from', 'groupBy']],
+	])(
+		'GET /orders/statistics?%s: 400 VALIDATION_FAILED kèm tên trường và không gọi Service (spec 0022 AC-2)',
+		async (queryString, fields) => {
+			const { app, statistics } = await boot(declared);
+			try {
+				const res = await request(app.getHttpServer()).get(
+					`/orders/statistics?${queryString}`,
+				);
+				expect(res.status).toBe(400);
+				const body = res.body as {
+					code?: string;
+					errors?: { field: string }[];
+				};
+				expect(body.code).toBe('VALIDATION_FAILED');
+				expect(
+					[
+						...new Set(
+							(body.errors ?? []).map((item) => item.field),
+						),
+					].sort(),
+				).toEqual([...fields].sort());
+				expect(statistics).not.toHaveBeenCalled();
+			} finally {
+				await app.close();
+			}
+		},
+	);
+
+	it('GET /orders/revenue/landlords trả 200 chứ không phải 400 INVALID_ID, có Cache-Control: private, no-store, và không động tới GET /orders/:id hay GET /orders/revenue (spec 0022 AC-14)', async () => {
+		const { app, revenueByLandlord, revenue, getOwn } =
+			await boot(declared);
+		try {
+			const res = await request(app.getHttpServer()).get(
+				'/orders/revenue/landlords',
+			);
+			expect(res.status).toBe(200);
+			expect(res.headers['cache-control']).toBe('private, no-store');
+			const body = res.body as { period?: unknown; items?: unknown };
+			expect(body.period).toBeDefined();
+			expect(body.items).toEqual([]);
+			expect(revenueByLandlord).toHaveBeenCalledTimes(1);
+			expect(revenue).not.toHaveBeenCalled();
+			expect(getOwn).not.toHaveBeenCalled();
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('GET /orders/revenue/landlords: from, to, page, pageSize tới Service (page và pageSize thành số), không gửi thì mặc định 1 và 20', async () => {
+		const { app, revenueByLandlord } = await boot(declared);
+		try {
+			await request(app.getHttpServer()).get(
+				'/orders/revenue/landlords?from=2026-11-02&to=2026-12-01&page=3&pageSize=50',
+			);
+			await request(app.getHttpServer()).get('/orders/revenue/landlords');
+			const calls = revenueByLandlord.mock.calls as unknown as [
+				{ from?: string; to?: string; page: number; pageSize: number },
+				Date,
+			][];
+			expect(calls[0][0]).toMatchObject({
+				from: '2026-11-02',
+				to: '2026-12-01',
+				page: 3,
+				pageSize: 50,
+			});
+			expect(calls[1][0].from).toBeUndefined();
+			expect(calls[1][0].to).toBeUndefined();
+			expect(calls[1][0].page).toBe(1);
+			expect(calls[1][0].pageSize).toBe(20);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it('GET /orders/revenue/landlords: now lấy một lần ở controller, là một Date, và truyền nguyên cho Service', async () => {
+		const { app, revenueByLandlord } = await boot(declared);
+		try {
+			const before = Date.now();
+			await request(app.getHttpServer()).get('/orders/revenue/landlords');
+			const after = Date.now();
+			expect(revenueByLandlord).toHaveBeenCalledTimes(1);
+			const calls = revenueByLandlord.mock.calls as unknown as [
+				unknown,
+				Date,
+			][];
+			expect(calls[0][1]).toBeInstanceOf(Date);
+			expect(calls[0][1].getTime()).toBeGreaterThanOrEqual(before);
+			expect(calls[0][1].getTime()).toBeLessThanOrEqual(after);
+		} finally {
+			await app.close();
+		}
+	});
+
+	it.each([
+		['from=2026-02-30', ['from']],
+		['to=21/12/2026', ['to']],
+		['from=1999-12-31', ['from']],
+		['pageSize=51', ['pageSize']],
+		['page=0', ['page']],
+		['sort=asc', ['sort']],
+		['landlordId=abc', ['landlordId']],
+		['planId=abc', ['planId']],
+		['status=paid', ['status']],
+		['groupBy=day', ['groupBy']],
+		['days=30', ['days']],
+		['from=2026-02-30&sort=asc&pageSize=51', ['from', 'sort', 'pageSize']],
+	])(
+		'GET /orders/revenue/landlords?%s: 400 VALIDATION_FAILED kèm tên trường và không gọi Service (spec 0022 AC-2, AC-7)',
+		async (queryString, fields) => {
+			const { app, revenueByLandlord } = await boot(declared);
+			try {
+				const res = await request(app.getHttpServer()).get(
+					`/orders/revenue/landlords?${queryString}`,
+				);
+				expect(res.status).toBe(400);
+				const body = res.body as {
+					code?: string;
+					errors?: { field: string }[];
+				};
+				expect(body.code).toBe('VALIDATION_FAILED');
+				expect(
+					[
+						...new Set(
+							(body.errors ?? []).map((item) => item.field),
+						),
+					].sort(),
+				).toEqual([...fields].sort());
+				expect(revenueByLandlord).not.toHaveBeenCalled();
+			} finally {
+				await app.close();
+			}
+		},
+	);
 
 	it('GET /orders/revenue không gửi tham số nào: groupBy mặc định month tới Service', async () => {
 		const { app, revenue } = await boot(declared);
@@ -293,6 +541,10 @@ describe('GET /orders/revenue/export: gọi thật qua HTTP (spec 0020 AC-1, AC-
 			controllers: declared as never[],
 			providers: [
 				{ provide: AdminOrdersService, useValue: service },
+				{
+					provide: AdminOrderStatisticsService,
+					useValue: { statistics: jest.fn() },
+				},
 				{ provide: OrdersService, useValue: { getOwn } },
 			],
 		}).compile();
@@ -464,6 +716,10 @@ describe('GET /orders/revenue/export: gọi thật qua HTTP (spec 0020 AC-1, AC-
 			controllers: declared as never[],
 			providers: [
 				{ provide: AdminOrdersService, useValue: failing },
+				{
+					provide: AdminOrderStatisticsService,
+					useValue: { statistics: jest.fn() },
+				},
 				{ provide: OrdersService, useValue: { getOwn: jest.fn() } },
 			],
 		}).compile();
@@ -496,6 +752,10 @@ describe('GET /orders/revenue/export: gọi thật qua HTTP (spec 0020 AC-1, AC-
 			controllers: declared as never[],
 			providers: [
 				{ provide: AdminOrdersService, useValue: { revenueExport } },
+				{
+					provide: AdminOrderStatisticsService,
+					useValue: { statistics: jest.fn() },
+				},
 				{ provide: OrdersService, useValue: { getOwn: jest.fn() } },
 			],
 		}).compile();

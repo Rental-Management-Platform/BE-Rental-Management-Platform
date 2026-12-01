@@ -14,7 +14,7 @@ import {
 	resolveStatPeriod,
 	toCurrentRangeBounds,
 	toRangeBounds,
-} from './stat-period';
+} from '../common/statistics/stat-period';
 import { splitByPeriod, toPeriodResponse } from './statistics.mapper';
 
 /**

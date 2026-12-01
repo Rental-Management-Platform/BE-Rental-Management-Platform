@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { PeriodPair } from '../common/statistics/stat-metric';
 import { APP_TIME_ZONE, toSqlTimestamp } from '../common/time/app-time-zone';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
@@ -137,6 +138,197 @@ export function revenueQuery(
 		       count(*)::int AS "paidCount", sum(price)::bigint AS "paidAmount"
 		FROM paid
 		GROUP BY period`;
+}
+
+/**
+ * Ba cận thời điểm của `GET /orders/statistics` (spec 0022 AC-5), đều là chuỗi ISO có `Z` vì `Date` truyền thẳng vào SQL
+ * thô bị hiểu theo múi giờ phiên (xem `toSqlTimestamp`): `previousStart` là 00:00 giờ Việt Nam của `previousFrom`,
+ * `currentStart` là 00:00 của `from`, `end` là 00:00 của ngày sau `to`. Kỳ trước là `[previousStart, currentStart)`,
+ * kỳ này là `[currentStart, end)`: so chặt `<` ở cận trên nên không chồng và không hở.
+ */
+export interface OrderStatisticsBounds {
+	readonly previousStart: string;
+	readonly currentStart: string;
+	readonly end: string;
+}
+
+/** Bốn con số của `GET /orders/statistics`, mỗi số có giá trị của kỳ này (`value`) và của kỳ trước (`previous`). */
+export interface OrderStatisticsRow {
+	/** Tổng `price` (đồng) các đơn `paid` có `paid_at` trong kỳ. */
+	readonly revenue: PeriodPair;
+	/** Số đơn `paid` có `paid_at` trong kỳ. */
+	readonly paidOrders: PeriodPair;
+	/** Số đơn có `created_at` trong kỳ mà trạng thái HIỆN TẠI là `pending`. */
+	readonly pendingOrders: PeriodPair;
+	/** Số đơn có `created_at` trong kỳ mà trạng thái HIỆN TẠI là `cancelled`. */
+	readonly cancelledOrders: PeriodPair;
+}
+
+interface StatisticsRawRow {
+	/** `coalesce(sum(...), 0)::bigint`: Prisma trả `bigint` cho cột int8, nên đổi sang `number` ở `findStatistics`. */
+	readonly revenueCurrent: bigint | number;
+	readonly revenuePrevious: bigint | number;
+	readonly paidCurrent: number;
+	readonly paidPrevious: number;
+	readonly pendingCurrent: number;
+	readonly pendingPrevious: number;
+	readonly cancelledCurrent: number;
+	readonly cancelledPrevious: number;
+}
+
+/**
+ * Một câu SQL cho cả tám con số (spec 0022 AC-3 đến AC-5, AC-16): không có `GROUP BY` nên luôn ra đúng một dòng, kể cả
+ * khi không có đơn nào. Cùng một câu nên cùng một ảnh chụp dữ liệu. `revenue` và `paidOrders` lấy đơn `paid` theo
+ * `paid_at` (giá `price` đã chốt trên đơn, không đọc giá hiện tại của gói); `pendingOrders` và `cancelledOrders` lấy đơn
+ * có trạng thái hiện tại tương ứng theo `created_at`, không bao giờ theo `paid_at`. `WHERE` chỉ giữ các dòng có thể
+ * vào một trong tám phép (đơn `paid` có `paid_at`, hoặc đơn `pending` hay `cancelled` có `created_at`, trong cửa sổ
+ * hai kỳ). Ba cận vào qua CTE `bounds` nên chỉ là ba tham số ràng buộc, mỗi cận một lần; so chặt `<` ở cận trên.
+ * `sum(...)::bigint` không bao giờ ép về `int4`: tổng vượt 2,1 tỷ đồng vẫn đúng.
+ */
+export function statisticsQuery(bounds: OrderStatisticsBounds): Prisma.Sql {
+	return Prisma.sql`
+		WITH bounds AS (
+			SELECT ${bounds.previousStart}::timestamptz AS previous_start,
+			       ${bounds.currentStart}::timestamptz AS current_start,
+			       ${bounds.end}::timestamptz AS stop
+		)
+		SELECT
+			coalesce(sum(o.price) FILTER (WHERE o.status = 'paid' AND o.paid_at >= b.current_start AND o.paid_at < b.stop), 0)::bigint AS "revenueCurrent",
+			coalesce(sum(o.price) FILTER (WHERE o.status = 'paid' AND o.paid_at >= b.previous_start AND o.paid_at < b.current_start), 0)::bigint AS "revenuePrevious",
+			(count(*) FILTER (WHERE o.status = 'paid' AND o.paid_at >= b.current_start AND o.paid_at < b.stop))::int AS "paidCurrent",
+			(count(*) FILTER (WHERE o.status = 'paid' AND o.paid_at >= b.previous_start AND o.paid_at < b.current_start))::int AS "paidPrevious",
+			(count(*) FILTER (WHERE o.status = 'pending' AND o.created_at >= b.current_start AND o.created_at < b.stop))::int AS "pendingCurrent",
+			(count(*) FILTER (WHERE o.status = 'pending' AND o.created_at >= b.previous_start AND o.created_at < b.current_start))::int AS "pendingPrevious",
+			(count(*) FILTER (WHERE o.status = 'cancelled' AND o.created_at >= b.current_start AND o.created_at < b.stop))::int AS "cancelledCurrent",
+			(count(*) FILTER (WHERE o.status = 'cancelled' AND o.created_at >= b.previous_start AND o.created_at < b.current_start))::int AS "cancelledPrevious"
+		FROM orders o CROSS JOIN bounds b
+		WHERE (o.status = 'paid' AND o.paid_at >= b.previous_start AND o.paid_at < b.stop)
+		   OR (o.status IN ('pending', 'cancelled') AND o.created_at >= b.previous_start AND o.created_at < b.stop)`;
+}
+
+/** Một chủ trọ của bảng xếp hạng doanh thu (spec 0022 AC-8): chỉ ba cột `id`, `name`, `email` của `users`. */
+export interface LandlordRevenueRow {
+	readonly landlord: {
+		readonly id: string;
+		readonly name: string | null;
+		readonly email: string;
+	};
+	/** Số đơn `paid` của chủ trọ có `paid_at` trong kỳ này; luôn lớn hơn 0 (câu SQL giữ nhóm bằng `HAVING`). */
+	readonly paidCount: number;
+	/** Tổng `price` (đồng) các đơn `paid` của chủ trọ: `value` ở kỳ này, `previous` ở kỳ trước (0 khi không có đơn). */
+	readonly revenue: PeriodPair;
+	/** `paid_at` lớn nhất của chủ trọ trong kỳ này. */
+	readonly lastPaidAt: Date;
+	/** Gói của kỳ gói đang chạy tại `now` (tên hiện tại của gói); `null` khi không có kỳ nào đang chạy. */
+	readonly currentPlan: { readonly id: string; readonly name: string } | null;
+}
+
+/** Một trang của bảng xếp hạng cùng `total` và `summary` của cả bảng (mọi chủ trọ có dòng), từ cùng một câu SQL. */
+export interface LandlordRevenueData {
+	readonly rows: LandlordRevenueRow[];
+	/** Số chủ trọ có dòng, không phụ thuộc trang. */
+	readonly total: number;
+	readonly summary: OrderSummary;
+}
+
+/**
+ * Một dòng thô của câu xếp hạng: `kind = 'row'` là một chủ trọ của trang, `kind = 'total'` là dòng tổng duy nhất của cả
+ * bảng. Dòng tổng chỉ có `groupCount`, `paidCount` và `currentAmount`; mọi cột khác là `NULL`. Ngược lại dòng chủ trọ
+ * có `groupCount` là `NULL`.
+ */
+interface LandlordRevenueRawRow {
+	readonly kind: 'row' | 'total';
+	readonly rank: number | null;
+	readonly landlordId: string | null;
+	readonly landlordName: string | null;
+	readonly landlordEmail: string | null;
+	readonly paidCount: number;
+	/** `bigint`: Prisma trả `bigint` cho cột int8, nên đổi sang `number` ở `findRevenueByLandlord`. */
+	readonly currentAmount: bigint | number;
+	readonly previousAmount: bigint | number | null;
+	/**
+	 * Chuỗi ISO UTC có `Z` do chính câu SQL dựng (`to_char(... AT TIME ZONE 'UTC', ...)`), KHÔNG phải cột `timestamptz`:
+	 * cột thời điểm đọc qua `$queryRaw` bị đọc sai (lệch đúng múi giờ phiên) khi phiên của database không phải UTC, mà kết
+	 * quả của route này không được phụ thuộc múi giờ phiên (spec 0022 AC-5). `findRevenueByLandlord` đổi sang `Date`.
+	 */
+	readonly lastPaidAt: string | null;
+	readonly planId: string | null;
+	readonly planName: string | null;
+	readonly groupCount: number | null;
+}
+
+/**
+ * Một câu SQL cho cả trang xếp hạng và dòng tổng (spec 0022 AC-7 đến AC-9, AC-11, AC-16), nên mọi số trong một phản hồi
+ * cùng một ảnh chụp dữ liệu, kể cả khi có thanh toán đang diễn ra:
+ * - CTE `bounds` giữ bốn tham số thời điểm (ba cận của hai kỳ và `now`), mỗi giá trị một lần, đều là chuỗi ISO có `Z`;
+ * - CTE `per` gom đơn `paid` có `paid_at` trong cửa sổ hai kỳ theo `user_id`: số đơn và `max(paid_at)` chỉ của kỳ này,
+ *   tổng tiền của kỳ này và của kỳ trước bằng `FILTER`; `HAVING` giữ nhóm có số đơn kỳ này lớn hơn 0 nên chủ trọ chỉ
+ *   trả ở kỳ trước không có dòng;
+ * - CTE `page` đánh `rank` bằng `row_number()` theo đúng ba khóa sắp (tiền giảm dần, số đơn giảm dần, `user_id` tăng
+ *   dần) rồi `LIMIT` và `OFFSET`;
+ * - truy vấn ngoài nối `users` (kể cả chủ trọ đã khóa hay xóa mềm: không lọc) và một `LEFT JOIN LATERAL` lấy gói của kỳ
+ *   gói đang chạy tại `now` (`LIMIT 1`, cùng cách viết `tstzrange(...) @> now` như `publicListingFrom`) chỉ cho các dòng
+ *   của trang, rồi `UNION ALL` một dòng tổng của CẢ `per` (số nhóm, tổng đơn, tổng tiền).
+ * `UNION ALL` không bảo đảm thứ tự nên `ORDER BY "rank"` ở cuối; dòng tổng có `rank` là `NULL` và đứng cuối.
+ * `lastPaidAt` đi ra dưới dạng chuỗi ISO UTC có `Z` do SQL dựng, không phải cột `timestamptz` (xem `LandlordRevenueRawRow`).
+ * `sum(...)::bigint` không bao giờ ép về `int4`: tổng vượt 2,1 tỷ đồng vẫn đúng. `skip` và `take` đi vào là tham số.
+ */
+export function landlordRevenueQuery(
+	bounds: OrderStatisticsBounds,
+	now: Date,
+	skip: number,
+	take: number,
+): Prisma.Sql {
+	return Prisma.sql`
+		WITH bounds AS (
+			SELECT ${bounds.previousStart}::timestamptz AS previous_start,
+			       ${bounds.currentStart}::timestamptz AS current_start,
+			       ${bounds.end}::timestamptz AS stop,
+			       ${toSqlTimestamp(now)}::timestamptz AS as_of
+		),
+		per AS (
+			SELECT o.user_id,
+			       (count(*) FILTER (WHERE o.paid_at >= b.current_start AND o.paid_at < b.stop))::int AS paid_count,
+			       coalesce(sum(o.price) FILTER (WHERE o.paid_at >= b.current_start AND o.paid_at < b.stop), 0)::bigint AS cur_amount,
+			       coalesce(sum(o.price) FILTER (WHERE o.paid_at >= b.previous_start AND o.paid_at < b.current_start), 0)::bigint AS prev_amount,
+			       max(o.paid_at) FILTER (WHERE o.paid_at >= b.current_start AND o.paid_at < b.stop) AS last_paid_at
+			FROM orders o CROSS JOIN bounds b
+			WHERE o.status = 'paid' AND o.paid_at >= b.previous_start AND o.paid_at < b.stop
+			GROUP BY o.user_id
+			HAVING count(*) FILTER (WHERE o.paid_at >= b.current_start AND o.paid_at < b.stop) > 0
+		),
+		page AS (
+			SELECT per.user_id, per.paid_count, per.cur_amount, per.prev_amount, per.last_paid_at,
+			       row_number() OVER (ORDER BY per.cur_amount DESC, per.paid_count DESC, per.user_id ASC) AS "rank"
+			FROM per
+			ORDER BY per.cur_amount DESC, per.paid_count DESC, per.user_id ASC
+			LIMIT ${take}::int OFFSET ${skip}::int
+		)
+		SELECT 'row' AS kind, pg."rank"::int AS "rank",
+		       u.id::text AS "landlordId", u.name AS "landlordName", u.email AS "landlordEmail",
+		       pg.paid_count AS "paidCount", pg.cur_amount AS "currentAmount", pg.prev_amount AS "previousAmount",
+		       to_char(pg.last_paid_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "lastPaidAt",
+		       plan.id::text AS "planId", plan.name AS "planName",
+		       NULL::int AS "groupCount"
+		FROM page pg
+		JOIN users u ON u.id = pg.user_id
+		CROSS JOIN bounds b
+		LEFT JOIN LATERAL (
+			SELECT pl.id, pl.name FROM subscriptions s
+			JOIN orders so ON so.id = s.order_id
+			JOIN plans pl ON pl.id = so.plan_id
+			WHERE s.user_id = pg.user_id AND tstzrange(s.starts_at, s.ends_at) @> b.as_of
+			LIMIT 1
+		) plan ON true
+		UNION ALL
+		SELECT 'total' AS kind, NULL::int AS "rank",
+		       NULL::text AS "landlordId", NULL::text AS "landlordName", NULL::text AS "landlordEmail",
+		       coalesce(sum(per.paid_count), 0)::int AS "paidCount", coalesce(sum(per.cur_amount), 0)::bigint AS "currentAmount",
+		       NULL::bigint AS "previousAmount", NULL::text AS "lastPaidAt",
+		       NULL::text AS "planId", NULL::text AS "planName",
+		       count(*)::int AS "groupCount"
+		FROM per
+		ORDER BY "rank" ASC NULLS LAST`;
 }
 
 /** Mới nhất trước; `id` (uuidv7) phá thế hòa nên thứ tự luôn xác định. */
@@ -361,5 +553,98 @@ export class OrdersRepository {
 			}
 		}
 		return { byPlan, series };
+	}
+
+	/**
+	 * Bốn con số của `GET /orders/statistics` cùng số của kỳ trước (spec 0022 AC-3, AC-4), từ MỘT câu SQL (xem
+	 * `statisticsQuery`). Câu không có `GROUP BY` nên luôn có đúng một dòng; không có thì lỗi, không đoán là 0. Tiền đổi từ
+	 * `bigint` sang `number` bằng `Number()` (an toàn: tổng đồng của một demo xa dưới 2^53). Chỉ đọc: không ghi, không khóa dòng.
+	 */
+	async findStatistics(
+		bounds: OrderStatisticsBounds,
+	): Promise<OrderStatisticsRow> {
+		const rows = await this.prisma.$queryRaw<StatisticsRawRow[]>(
+			statisticsQuery(bounds),
+		);
+		const row = rows[0];
+		if (row === undefined) {
+			throw new Error('Câu thống kê đơn không trả dòng nào.');
+		}
+		return {
+			revenue: {
+				value: Number(row.revenueCurrent),
+				previous: Number(row.revenuePrevious),
+			},
+			paidOrders: { value: row.paidCurrent, previous: row.paidPrevious },
+			pendingOrders: {
+				value: row.pendingCurrent,
+				previous: row.pendingPrevious,
+			},
+			cancelledOrders: {
+				value: row.cancelledCurrent,
+				previous: row.cancelledPrevious,
+			},
+		};
+	}
+
+	/**
+	 * Một trang của bảng xếp hạng doanh thu theo chủ trọ cùng `total` và `summary` của cả bảng (spec 0022 AC-7 đến AC-9,
+	 * AC-11), từ MỘT câu SQL (xem `landlordRevenueQuery`). Tách dòng chủ trọ khỏi dòng tổng bằng `kind`; dòng tổng luôn
+	 * có đúng một dòng, kể cả khi không có chủ trọ nào (khi đó mọi số là 0), nên thiếu nó là lỗi, không đoán là 0. Tiền đổi
+	 * từ `bigint` sang `number` bằng `Number()` (an toàn: tổng đồng của một demo xa dưới 2^53). `now` chỉ dùng để chọn kỳ gói
+	 * đang chạy. Chỉ đọc: không ghi, không khóa dòng.
+	 */
+	async findRevenueByLandlord(
+		bounds: OrderStatisticsBounds,
+		now: Date,
+		skip: number,
+		take: number,
+	): Promise<LandlordRevenueData> {
+		const raw = await this.prisma.$queryRaw<LandlordRevenueRawRow[]>(
+			landlordRevenueQuery(bounds, now, skip, take),
+		);
+		const rows: LandlordRevenueRow[] = [];
+		let totalRow: LandlordRevenueRawRow | undefined;
+		for (const row of raw) {
+			if (row.kind === 'total') {
+				totalRow = row;
+				continue;
+			}
+			if (
+				row.landlordId === null ||
+				row.landlordEmail === null ||
+				row.lastPaidAt === null
+			) {
+				throw new Error('Dòng xếp hạng chủ trọ thiếu cột bắt buộc.');
+			}
+			rows.push({
+				landlord: {
+					id: row.landlordId,
+					name: row.landlordName,
+					email: row.landlordEmail,
+				},
+				paidCount: row.paidCount,
+				revenue: {
+					value: Number(row.currentAmount),
+					previous: Number(row.previousAmount ?? 0),
+				},
+				lastPaidAt: new Date(row.lastPaidAt),
+				currentPlan:
+					row.planId === null || row.planName === null
+						? null
+						: { id: row.planId, name: row.planName },
+			});
+		}
+		if (totalRow === undefined) {
+			throw new Error('Câu xếp hạng doanh thu không trả dòng tổng.');
+		}
+		return {
+			rows,
+			total: totalRow.groupCount ?? 0,
+			summary: {
+				paidCount: totalRow.paidCount,
+				paidAmount: Number(totalRow.currentAmount),
+			},
+		};
 	}
 }

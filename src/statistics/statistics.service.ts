@@ -16,8 +16,11 @@ import {
 	toTopListing,
 } from './statistics.mapper';
 import { StatisticsRepository } from './statistics.repository';
-import { toMetric, toRateMetric } from './stat-metric';
-import { resolveStatPeriod, toRangeBounds } from './stat-period';
+import { toMetric, toRateMetric } from '../common/statistics/stat-metric';
+import {
+	resolveStatPeriod,
+	toRangeBounds,
+} from '../common/statistics/stat-period';
 
 /** Số tin tối đa trong `views.top` (spec 0017 AC-7). */
 export const TOP_LISTING_COUNT = 5;

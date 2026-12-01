@@ -7,7 +7,7 @@ import {
 	toWardList,
 } from './admin-overview.mapper';
 import type { AccountCountRow } from './admin-overview.repository';
-import { resolveStatPeriod } from './stat-period';
+import { resolveStatPeriod } from '../common/statistics/stat-period';
 import type { PeriodSplit } from './statistics.mapper';
 
 /** Giữa trưa giờ Việt Nam ngày 16/11/2026. */

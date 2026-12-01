@@ -1,5 +1,5 @@
-import { AppException } from '../common/errors/app.exception';
-import { ErrorCode } from '../common/errors/error-code';
+import { AppException } from '../errors/app.exception';
+import { ErrorCode } from '../errors/error-code';
 import {
 	addDays,
 	APP_TIME_ZONE,
@@ -7,7 +7,7 @@ import {
 	startOfDay,
 	startOfNextDay,
 	toSqlTimestamp,
-} from '../common/time/app-time-zone';
+} from '../time/app-time-zone';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
