@@ -39,6 +39,7 @@ npm run seed:demo -- --reset
 - Database phải thuộc về role ứng dụng (`db:create` làm đúng việc này). Tạo bằng tay mà quên `ALTER DATABASE ... OWNER TO` thì `migration:deploy` báo `permission denied for schema public`.
 - `seed` và `seed:demo` chạy bản đã biên dịch trong `dist/` (script tự `npm run build` trước), không chạy thẳng bằng `ts-node`.
 - Hộp bao tọa độ chỉ dựng lại khi dữ liệu phường đổi, không phải lúc cài đặt hay khởi động ứng dụng.
+- Cột `timestamptz` đọc qua `$queryRaw` bị đọc lệch đúng bằng múi giờ phiên khi phiên không phải UTC (đã đo ở spec 0022: `lastPaidAt` lệch 7 giờ ở phiên `Asia/Ho_Chi_Minh`). `prisma.service.ts` ghim phiên về UTC nên chạy thật không lộ, nhưng đừng trả cột thời điểm thô từ SQL thô: dựng chuỗi ISO ngay trong SQL (`to_char(x AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`) để kết quả không phụ thuộc cấu hình phiên. Chiều vào thì ngược lại: truyền chuỗi ISO có `Z`, không truyền `Date`.
 
 ## Related specs
 

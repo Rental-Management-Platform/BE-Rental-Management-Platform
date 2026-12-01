@@ -15,6 +15,7 @@ Những thứ mọi module cùng dùng: danh mục quyền và các decorator kh
 | `persistence/transaction-runner.ts` | `TransactionRunner`: giao dịch ReadCommitted, gặp P2034 thì thử lại tối đa 3 lần; Repository nhận `tx` rõ ràng |
 | `rate-limit/` | Bảng `RATE_LIMITS` theo nhóm, `@RateLimited(nhóm)`, `AppThrottlerGuard` |
 | `time/` | `APP_TIME_ZONE`, `startOfDay`, `startOfNextDay`, `localDateOf`, `addDays`, ngày lịch `YYYY-MM-DD` |
+| `statistics/` | Hàm thuần dùng chung của mọi màn thống kê: `stat-period.ts` (`resolveStatPeriod`: khoảng ngày giờ Việt Nam, tối đa 366 ngày, kèm kỳ liền trước cùng độ dài) và `stat-metric.ts` (`toMetric`, `percentChange`, `ratePercent`, `toRateMetric`). Dùng bởi `src/statistics/` và `src/orders/` (thống kê đơn của admin) |
 | `pagination/`, `text/`, `files/` | `{ items, total, page, pageSize }`, `escapeLike`, `toSearchKey`, `toSlug`, nhận multipart và nhận dạng ảnh |
 
 ## Conventions

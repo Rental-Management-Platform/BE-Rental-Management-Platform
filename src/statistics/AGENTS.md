@@ -6,7 +6,7 @@ Chủ trọ xem mọi con số của mình ở một route `GET /me/statistics`,
 - `statistics.repository.ts`: chỉ đọc, không có phương thức ghi. Mỗi nguồn là một câu SQL thô (`Prisma.sql`) trả các dòng theo ngày cộng một dòng tổng (`day` là `NULL`) qua `dailyWithTotal`, nên số theo ngày và số tổng của một nguồn đến từ cùng một lần đọc.
 - `statistics.service.ts`: thứ tự kiểm lỗi, kiểm loại tài khoản, chạy mười truy vấn song song trong một `Promise.all`, rồi tách mỗi nguồn đúng một lần bằng `splitByPeriod`.
 - `statistics.mapper.ts`: hình dạng phản hồi (`toSeries`, `toRatingBlock`, `toListingBuckets`, `toTopListing`, `splitByPeriod`). `dto/` là hình dạng vào ra.
-- `stat-period.ts`: khoảng ngày (`resolveStatPeriod`, `toRangeBounds`). `localDateOf` và `addDays` đã chuyển sang `src/common/time/app-time-zone.ts` (2026-11-30, vì file Excel doanh thu ở `src/orders/` cũng dùng). `stat-metric.ts`: `toMetric` (`value`, `previous`, `changePercent`) và `toRateMetric` cùng `pointsChange` (so bằng điểm phần trăm). Cả hai là hàm thuần để các hàng thống kê của admin dùng lại: hàng 27 (`GET /statistics/overview`) đã dùng ngay trong thư mục này, hàng 28 (doanh thu theo chủ trọ) sẽ dùng tiếp; nếu một hàng đặt code ngoài thư mục này cần chúng thì chuyển hai file sang `src/common/` như đã làm với hai hàm ngày.
+- `stat-period.ts` và `stat-metric.ts` (cùng hai file spec của chúng) đã chuyển sang `src/common/statistics/` (2026-12-01, vì thống kê đơn của admin ở `src/orders/` cũng dùng, spec 0022); thư mục này chỉ `import` chúng. `stat-period.ts` giữ khoảng ngày (`resolveStatPeriod`, `toRangeBounds`). `stat-metric.ts` giữ `toMetric` (`value`, `previous`, `changePercent`), `ratePercent`, và `toRateMetric` cùng `pointsChange` (so bằng điểm phần trăm). Đều là hàm thuần. `localDateOf` và `addDays` ở `src/common/time/app-time-zone.ts` (chuyển 2026-11-30, vì file Excel doanh thu ở `src/orders/` cũng dùng).
 - Module nhập `MembershipsModule` (hạn mức và kỳ gói) và `SubscriptionsDataModule` (`findLatestEndsAt`). Các bảng còn lại do Repository đọc thẳng.
 
 ## Quy ước và ràng buộc
@@ -30,7 +30,7 @@ Spec [0018](../../docs/specs/0018-admin-overview-statistics/index.md). Một rou
 - Kiểm thật, điều khiển âm và số đo: `docs/specs/0018-admin-overview-statistics/verify.md`. API cho FE ở mục 6.43 của `docs/api/api-for-frontend.md`.
 
 ## Lệnh và tài liệu
-- Test: `npm test -- src/statistics`.
+- Test: `npm test -- src/statistics`; hai hàm dùng chung có test riêng ở `npm test -- src/common/statistics`.
 - Đổi API thống kê thì sửa `docs/api/api-for-frontend.md` (mục 6.42, luồng màn hình ở mục 7, kiểu TypeScript, nhật ký thay đổi). Postman đã bỏ.
 - Khóa quyền `statistic:read` nằm trong `src/common/auth/permission-catalog.ts`, kèm migration `20261116100000_landlord_statistic_permission`.
 - Phép kiểm thật trên database thử, các điều khiển âm và số đo quy mô: `docs/specs/0017-landlord-statistics/verify.md`.

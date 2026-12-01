@@ -22,6 +22,7 @@ Tin phòng của chủ trọ: đăng, sửa, ẩn, hiện, xóa mềm, ảnh, đ
 - `now` đi vào SQL dưới dạng chuỗi ISO có `Z`, không phải `Date` (tham số `Date` của Prisma bị hiểu theo múi giờ của phiên và lệch).
 - Chỉ `create` và `show` có cửa hạn mức: trong một giao dịch, khóa dòng `users` trước, rồi dòng nhà trọ, kiểm hạn mức rồi ghi. Thứ tự khóa của dự án là `users`, `properties`, `listings`. `hide`, `update`, `remove` không bị hạn mức chặn.
 - Chuyển trạng thái là một câu `updateMany` có điều kiện trạng thái nguồn, nên admin ẩn đua với chủ trọ thì admin thắng. Chủ trọ không tự gỡ lệnh ẩn của admin.
+- Admin ẩn tin (`listing-moderation.service.ts`) khóa dòng chủ trọ TRƯỚC khi đổi tin rồi ghi thông báo `listing_hidden` cho chủ trọ trong cùng giao dịch (spec 0021); gỡ ẩn không sinh thông báo. Đảo thứ tự khóa (tin trước, chủ trọ sau) gây deadlock `40P01` với `show` và request ra 500; chi tiết ở `src/notifications/AGENTS.md`.
 - Đăng tin kèm ảnh: tệp ghi cuối cùng, tuần tự, sau khi tin và dòng ảnh đã chèn. Lỗi sau khi bắt đầu ghi thì xóa mọi tệp của lần đăng; lỗi đúng lúc COMMIT thì hỏi lại xem tin đã lưu chưa. Giao dịch này được nới thời hạn.
 - Route vừa có `:id` vừa có thân bị validator kiểm phải dùng `RejectInvalidUuidParam`: Nest giải tham số song song nên `INVALID_ID` không tự đến trước `VALIDATION_FAILED`.
 
@@ -33,6 +34,6 @@ Tin phòng của chủ trọ: đăng, sửa, ẩn, hiện, xóa mềm, ảnh, đ
 
 ## Related specs
 
-[0002](../../docs/specs/0002-property-listings/index.md), [0003](../../docs/specs/0003-free-trial-listing-quota/index.md), [0004](../../docs/specs/0004-membership-packages-payment/index.md), [0009](../../docs/specs/0009-landlord-profile-listings/index.md), [0011](../../docs/specs/0011-listing-with-images-in-one-request/index.md), [0016](../../docs/specs/0016-daily-listing-views/index.md)
+[0002](../../docs/specs/0002-property-listings/index.md), [0003](../../docs/specs/0003-free-trial-listing-quota/index.md), [0004](../../docs/specs/0004-membership-packages-payment/index.md), [0009](../../docs/specs/0009-landlord-profile-listings/index.md), [0011](../../docs/specs/0011-listing-with-images-in-one-request/index.md), [0016](../../docs/specs/0016-daily-listing-views/index.md), [0021](../../docs/specs/0021-in-app-notifications/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

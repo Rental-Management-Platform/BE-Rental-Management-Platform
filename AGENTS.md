@@ -68,5 +68,6 @@ Nằm ở `docs/specs/`, mỗi spec là một thư mục `NNNN-title/` (`index.m
 - [src/listing-reviews/AGENTS.md](src/listing-reviews/AGENTS.md): đánh giá từng phòng
 - [src/listing-reports/AGENTS.md](src/listing-reports/AGENTS.md): báo cáo tin có nội dung không phù hợp, admin xem và đóng
 - [src/statistics/AGENTS.md](src/statistics/AGENTS.md): thống kê của chủ trọ và tổng quan của admin
+- [src/notifications/AGENTS.md](src/notifications/AGENTS.md): thông báo trong app cho chủ trọ và admin, ghi trong giao dịch của sự kiện gốc
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
