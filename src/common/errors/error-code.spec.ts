@@ -141,6 +141,44 @@ describe('mã lỗi đánh giá từng phòng (spec 0015)', () => {
 	});
 });
 
+describe('mã lỗi thông báo trong app (spec 0021)', () => {
+	it.each([
+		[
+			ErrorCode.NOTIFICATION_NOT_FOUND,
+			HttpStatus.NOT_FOUND,
+			'Không tìm thấy thông báo.',
+		],
+		[
+			ErrorCode.NOTIFICATION_TYPE_NOT_APPLICABLE,
+			HttpStatus.BAD_REQUEST,
+			'Loại thông báo này không áp dụng cho tài khoản của bạn.',
+		],
+	])('%s là %i kèm câu tiếng Việt', (code, status, message) => {
+		expect(ERRORS[code]).toEqual({ status, message });
+	});
+
+	it('giá trị của mỗi mã trùng tên mã: FE dựa vào chuỗi này', () => {
+		for (const name of [
+			'NOTIFICATION_NOT_FOUND',
+			'NOTIFICATION_TYPE_NOT_APPLICABLE',
+		] as const) {
+			expect(ErrorCode[name]).toBe(name);
+		}
+	});
+
+	it('dùng lại mã có sẵn, không thêm mã trùng nghĩa: INVALID_ID, VALIDATION_FAILED, PERMISSION_DENIED, ACCOUNT_LOCKED và RATE_LIMITED', () => {
+		for (const code of [
+			ErrorCode.INVALID_ID,
+			ErrorCode.VALIDATION_FAILED,
+			ErrorCode.PERMISSION_DENIED,
+			ErrorCode.ACCOUNT_LOCKED,
+			ErrorCode.RATE_LIMITED,
+		]) {
+			expect(ERRORS[code]).toBeDefined();
+		}
+	});
+});
+
 describe('mã lỗi báo cáo tin (spec 0019)', () => {
 	it.each([
 		[

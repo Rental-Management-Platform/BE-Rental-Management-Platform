@@ -3,7 +3,10 @@ import type { PermissionKey } from '../common/auth/permission-catalog';
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
+import type { TransactionRunner } from '../common/persistence/transaction-runner';
+import type { Prisma } from '../generated/prisma/client';
 import type { ListingsRepository } from '../listings/listings.repository';
+import type { NotificationsWriter } from '../notifications/notifications.writer';
 import type { SettingsService } from '../settings/settings.service';
 import type { CreateListingReportDto } from './dto/create-listing-report.dto';
 import type { MyListingReportsQueryDto } from './dto/my-listing-reports-query.dto';
@@ -12,6 +15,7 @@ import {
 	LANDLORD_ID,
 	LISTING_ID,
 	OTHER_REPORT_ID,
+	REPORT_ID,
 	REPORTER_ID,
 	insertedReportRow,
 	myReportRow,
@@ -42,6 +46,20 @@ const OTHER_LANDLORD = userOf(
 );
 const OWNER = userOf(LANDLORD_ID, 'landlord', ['report:create', 'report:read']);
 const ADMIN = userOf(ADMIN_ID, 'admin', ['report:manage']);
+const tx = {
+	marker: 'giao-dich-bao-cao',
+} as unknown as Prisma.TransactionClient;
+
+/** Giao dịch giả chạy thẳng hàm và đưa `tx` vào, và người ghi thông báo giả: dùng chung cho mọi bộ dựng. */
+function writeDeps() {
+	const transactions = {
+		run: jest.fn(
+			<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) => fn(tx),
+		),
+	};
+	const notifications = { listingReported: jest.fn(() => Promise.resolve()) };
+	return { transactions, notifications };
+}
 
 interface Options {
 	visible?: boolean;
@@ -79,12 +97,22 @@ function build(options: Options = {}) {
 			Promise.resolve(options.trialListingLimit ?? 2),
 		),
 	};
+	const { transactions, notifications } = writeDeps();
 	const service = new ListingReportsService(
 		repository as unknown as ListingReportsRepository,
 		listings as unknown as ListingsRepository,
 		settings as unknown as SettingsService,
+		transactions as unknown as TransactionRunner,
+		notifications as unknown as NotificationsWriter,
 	);
-	return { service, repository, listings, settings };
+	return {
+		service,
+		repository,
+		listings,
+		settings,
+		transactions,
+		notifications,
+	};
 }
 
 async function errorOf(promise: Promise<unknown>): Promise<AppException> {
@@ -108,6 +136,7 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 			LISTING_ID,
 			'scam',
 			'Chủ trọ đòi chuyển cọc trước khi cho xem phòng.',
+			tx,
 		);
 		expect(item.status).toBe('open');
 		expect(item.listing.id).toBe(LISTING_ID);
@@ -121,6 +150,7 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 			LISTING_ID,
 			'scam',
 			expect.any(String),
+			tx,
 		);
 	});
 
@@ -137,6 +167,7 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 			LISTING_ID,
 			'unavailable',
 			null,
+			tx,
 		);
 		await service.create(
 			TENANT,
@@ -149,6 +180,7 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 			LISTING_ID,
 			'unavailable',
 			null,
+			tx,
 		);
 	});
 
@@ -256,6 +288,92 @@ describe('ListingReportsService.create (spec 0019 AC-1, AC-2, AC-3)', () => {
 	});
 });
 
+describe('ListingReportsService.create ghi thông báo cho admin (spec 0021 AC-5, AC-7)', () => {
+	it('báo cáo mới: ghi MỘT bộ thông báo listing_reported với id báo cáo vừa ghi, tin ở đường dẫn và mã lý do, cùng giao dịch', async () => {
+		const { service, notifications, transactions } = build();
+		await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		expect(notifications.listingReported).toHaveBeenCalledTimes(1);
+		expect(notifications.listingReported).toHaveBeenCalledWith(tx, {
+			reportId: REPORT_ID,
+			listingId: LISTING_ID,
+			reason: 'scam',
+		});
+		expect(transactions.run).toHaveBeenCalledTimes(1);
+	});
+
+	it('không có người báo và không có ghi chú nào đi vào writer: chỉ ba trường', async () => {
+		const { service, notifications } = build();
+		await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		const calls = notifications.listingReported.mock.calls as unknown as [
+			unknown,
+			Record<string, unknown>,
+		][];
+		expect(Object.keys(calls[0]?.[1] ?? {}).sort()).toEqual([
+			'listingId',
+			'reason',
+			'reportId',
+		]);
+	});
+
+	it('ghi thông báo SAU dòng báo cáo, tuần tự trong cùng giao dịch', async () => {
+		const { service, repository, notifications } = build();
+		await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		expect(
+			repository.insertIfNoOpen.mock.invocationCallOrder[0],
+		).toBeLessThan(
+			notifications.listingReported.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it('báo lại sau khi báo cáo cũ đã đóng là dòng mới với id mới: sinh thông báo mới theo id đó', async () => {
+		const { service, notifications, repository } = build();
+		await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		repository.insertIfNoOpen.mockResolvedValueOnce(
+			insertedReportRow({ id: OTHER_REPORT_ID }),
+		);
+		await service.create(TENANT, LISTING_ID, CREATE, NOW);
+		expect(notifications.listingReported).toHaveBeenCalledTimes(2);
+		expect(notifications.listingReported).toHaveBeenLastCalledWith(
+			tx,
+			expect.objectContaining({ reportId: OTHER_REPORT_ID }),
+		);
+	});
+
+	it('báo trùng (câu INSERT không trả dòng): 409 và KHÔNG ghi thông báo', async () => {
+		const { service, notifications } = build({ inserted: null });
+		const error = await errorOf(
+			service.create(TENANT, LISTING_ID, CREATE, NOW),
+		);
+		expect(error.code).toBe(ErrorCode.LISTING_REPORT_ALREADY_OPEN);
+		expect(notifications.listingReported).not.toHaveBeenCalled();
+	});
+
+	it('ghi thông báo lỗi thì lỗi nổi lên (giao dịch hủy nên dòng báo cáo không lưu)', async () => {
+		const { service, notifications } = build();
+		notifications.listingReported.mockRejectedValueOnce(
+			new Error('db down'),
+		);
+		await expect(
+			service.create(TENANT, LISTING_ID, CREATE, NOW),
+		).rejects.toThrow('db down');
+	});
+
+	it.each([
+		['admin (403)', ADMIN, {}],
+		['tin không hiện công khai (404)', TENANT, { visible: false }],
+		['chủ trọ báo tin của mình (409)', OWNER, {}],
+		['tin biến mất giữa hai câu (404)', TENANT, { landlordId: null }],
+	])(
+		'%s: không mở giao dịch và không ghi thông báo',
+		async (_name, user, options) => {
+			const { service, notifications, transactions } = build(options);
+			await errorOf(service.create(user, LISTING_ID, CREATE, NOW));
+			expect(transactions.run).not.toHaveBeenCalled();
+			expect(notifications.listingReported).not.toHaveBeenCalled();
+		},
+	);
+});
+
 describe('ListingReportsService.listMine (spec 0019 AC-4, AC-10)', () => {
 	const QUERY: MyListingReportsQueryDto = { page: 1, pageSize: 20 };
 
@@ -271,10 +389,13 @@ describe('ListingReportsService.listMine (spec 0019 AC-4, AC-10)', () => {
 			findLandlordIdOf: jest.fn(),
 		};
 		const settings = { getValue: jest.fn() };
+		const { transactions, notifications } = writeDeps();
 		const service = new ListingReportsService(
 			repository as unknown as ListingReportsRepository,
 			listings as unknown as ListingsRepository,
 			settings as unknown as SettingsService,
+			transactions as unknown as TransactionRunner,
+			notifications as unknown as NotificationsWriter,
 		);
 		return { service, repository, listings, settings };
 	}

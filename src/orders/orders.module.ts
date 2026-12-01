@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsDataModule } from '../notifications/notifications-data.module';
 import { PlansModule } from '../plans/plans.module';
 import { SubscriptionsDataModule } from '../subscriptions/subscriptions-data.module';
 import { UsersModule } from '../users/users.module';
@@ -13,7 +14,12 @@ import { OrdersService } from './orders.service';
  * `AdminOrdersController` đứng TRƯỚC `OrdersController` vì `GET /orders/:id` bắt nhầm `all` và `revenue`.
  */
 @Module({
-	imports: [PlansModule, SubscriptionsDataModule, UsersModule],
+	imports: [
+		NotificationsDataModule,
+		PlansModule,
+		SubscriptionsDataModule,
+		UsersModule,
+	],
 	controllers: [AdminOrdersController, OrdersController],
 	providers: [OrdersService, AdminOrdersService, OrdersRepository],
 })

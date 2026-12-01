@@ -4,6 +4,7 @@ import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
 import type { TransactionRunner } from '../common/persistence/transaction-runner';
 import type { Plan, Prisma } from '../generated/prisma/client';
+import type { NotificationsWriter } from '../notifications/notifications.writer';
 import type { PlansRepository } from '../plans/plans.repository';
 import type { SubscriptionsRepository } from '../subscriptions/subscriptions.repository';
 import type { UsersService } from '../users/users.service';
@@ -100,6 +101,7 @@ interface Harness {
 	subscriptions: Mocks<'findLatestEndsAt' | 'create'>;
 	users: Mocks<'lockById'>;
 	transactions: { run: jest.Mock };
+	notifications: Mocks<'orderPaid'>;
 }
 
 function build(
@@ -144,6 +146,7 @@ function build(
 			<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) => fn(tx),
 		),
 	};
+	const notifications = { orderPaid: jest.fn(() => Promise.resolve()) };
 	return {
 		service: new OrdersService(
 			repository as unknown as OrdersRepository,
@@ -151,12 +154,14 @@ function build(
 			subscriptions as unknown as SubscriptionsRepository,
 			transactions as unknown as TransactionRunner,
 			users as unknown as UsersService,
+			notifications as unknown as NotificationsWriter,
 		),
 		repository,
 		plans,
 		subscriptions,
 		users,
 		transactions,
+		notifications,
 	};
 }
 
@@ -495,6 +500,75 @@ describe('OrdersService.pay (AC-5, AC-6)', () => {
 		);
 		expect(h.repository.markPaid).not.toHaveBeenCalled();
 		expect(h.transactions.run).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('OrdersService.pay ghi thông báo cho admin (spec 0021 AC-6, AC-7)', () => {
+	it('đơn pending thành paid thì ghi MỘT bộ thông báo order_paid theo id đơn, cùng giao dịch', async () => {
+		const h = build();
+		await h.service.pay(landlord, ORDER_ID, NOW);
+		expect(argsOf(h.notifications.orderPaid)).toEqual([
+			[tx, { orderId: ORDER_ID }],
+		]);
+		expect(h.transactions.run).toHaveBeenCalledTimes(1);
+	});
+
+	it('ghi thông báo SAU markPaid, tuần tự trong cùng giao dịch', async () => {
+		const h = build();
+		await h.service.pay(landlord, ORDER_ID, NOW);
+		expect(h.repository.markPaid.mock.invocationCallOrder[0]).toBeLessThan(
+			h.notifications.orderPaid.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it('đơn đã paid (bấm lần hai): trả kết quả cũ và KHÔNG ghi thông báo nữa', async () => {
+		const h = build({ lockedOrder: locked({ status: 'paid' }) });
+		await h.service.pay(landlord, ORDER_ID, NOW);
+		expect(h.notifications.orderPaid).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		[
+			'đơn đã cancelled (409 ORDER_STATE_INVALID)',
+			{ lockedOrder: locked({ status: 'cancelled' }) },
+		],
+		['gói đã tắt (409 PLAN_INACTIVE)', { plan: plan({ isActive: false }) }],
+		['đơn không có (404)', { lockedOrder: null }],
+		['markPaid không đổi dòng nào (409)', { marked: false }],
+	])('%s: KHÔNG ghi thông báo', async (_name, options) => {
+		const h = build(options);
+		await expect(
+			h.service.pay(landlord, ORDER_ID, NOW),
+		).rejects.toBeInstanceOf(AppException);
+		expect(h.notifications.orderPaid).not.toHaveBeenCalled();
+	});
+
+	it('đơn của người khác (403) và lỗi tạo kỳ: KHÔNG ghi thông báo', async () => {
+		const other = build();
+		await failure(other.service.pay(stranger, ORDER_ID, NOW));
+		expect(other.notifications.orderPaid).not.toHaveBeenCalled();
+
+		const broken = build();
+		broken.subscriptions.create.mockRejectedValue(new Error('chồng kỳ'));
+		await expect(
+			broken.service.pay(landlord, ORDER_ID, NOW),
+		).rejects.toThrow('chồng kỳ');
+		expect(broken.notifications.orderPaid).not.toHaveBeenCalled();
+	});
+
+	it('ghi thông báo lỗi thì lỗi nổi lên (giao dịch hủy nên đơn không thành paid), không đọc lại đơn', async () => {
+		const h = build();
+		h.notifications.orderPaid.mockRejectedValueOnce(new Error('db down'));
+		await expect(h.service.pay(landlord, ORDER_ID, NOW)).rejects.toThrow(
+			'db down',
+		);
+		expect(h.repository.findById).not.toHaveBeenCalled();
+	});
+
+	it('hủy đơn không sinh thông báo', async () => {
+		const h = build();
+		await h.service.cancel(landlord, ORDER_ID, NOW);
+		expect(h.notifications.orderPaid).not.toHaveBeenCalled();
 	});
 });
 

@@ -115,6 +115,16 @@ describe('ReviewsRepository.insertIfAbsent (spec 0014 AC-5)', () => {
 			repository.insertIfAbsent(TENANT_ID, LANDLORD_ID, 4, 'x'),
 		).resolves.toBe(row);
 	});
+
+	it('có tx thì chạy câu INSERT trên giao dịch đó, không chạm PrismaService (spec 0021 AC-7)', async () => {
+		const { repository, queryRaw: outside } = build([ownReviewRow()]);
+		const inside = jest.fn(() => Promise.resolve([ownReviewRow()]));
+		await repository.insertIfAbsent(TENANT_ID, LANDLORD_ID, 5, null, {
+			$queryRaw: inside,
+		} as unknown as Prisma.TransactionClient);
+		expect(inside).toHaveBeenCalledTimes(1);
+		expect(outside).not.toHaveBeenCalled();
+	});
 });
 
 describe('ReviewsRepository.updateOwnVisible (spec 0014 AC-6)', () => {

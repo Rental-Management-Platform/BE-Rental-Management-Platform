@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { FavoritesDataModule } from '../favorites/favorites-data.module';
 import { ListingsDataModule } from '../listings/listings-data.module';
+import { NotificationsDataModule } from '../notifications/notifications-data.module';
 import { ReviewsDataModule } from '../reviews/reviews-data.module';
 import { SettingsModule } from '../settings/settings.module';
 import { LandlordsController } from './landlords.controller';
@@ -15,6 +16,7 @@ import { LandlordsService } from './landlords.service';
 	imports: [
 		FavoritesDataModule,
 		ListingsDataModule,
+		NotificationsDataModule,
 		ReviewsDataModule,
 		SettingsModule,
 	],

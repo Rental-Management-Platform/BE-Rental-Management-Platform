@@ -5,10 +5,12 @@ import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
 import type { Page, PaginationQueryDto } from '../common/pagination/pagination';
 import { skipOf, toPage } from '../common/pagination/pagination';
+import { TransactionRunner } from '../common/persistence/transaction-runner';
 import { ChatRepository } from '../chat/chat.repository';
 import { ListingsRepository } from '../listings/listings.repository';
 import type { PublicVisibility } from '../listings/listings.repository';
 import { ModerationLogsRepository } from '../moderation/moderation-logs.repository';
+import { NotificationsWriter } from '../notifications/notifications.writer';
 import type { CreateReviewDto } from '../reviews/dto/create-review.dto';
 import type {
 	MyReviewResponse,
@@ -40,6 +42,8 @@ export class ListingReviewsService {
 		private readonly chat: ChatRepository,
 		private readonly logs: ModerationLogsRepository,
 		private readonly settings: SettingsService,
+		private readonly transactions: TransactionRunner,
+		private readonly notifications: NotificationsWriter,
 	) {}
 
 	/**
@@ -97,10 +101,14 @@ export class ListingReviewsService {
 	 * Viết đánh giá (spec 0015 AC-3 đến AC-5). Chủ trọ của tin đánh giá phòng của mình thì 409 `CANNOT_REVIEW_SELF`
 	 * (sau khi tin hợp lệ, trước điều kiện chat). Chưa đủ điều kiện (chưa nhắn về tin này, hoặc chủ trọ chưa trả lời,
 	 * hoặc chỉ nhắn về tin khác) thì 403 `LISTING_REVIEW_NOT_ELIGIBLE`. Một câu `INSERT ... ON CONFLICT DO NOTHING
-	 * RETURNING`: không trả dòng nào nghĩa là cặp đã có, thành 409 `LISTING_REVIEW_ALREADY_EXISTS`. Không cần giao
-	 * dịch: đủ điều kiện không bao giờ mất đi (chat bất biến) nên giữa kiểm và ghi không có cửa sổ đua; hai lần gọi
-	 * đồng thời cùng cặp chỉ một lần thắng nhờ khóa duy nhất. Nếu tin bị ẩn đúng giữa lúc kiểm và lúc ghi thì dòng vẫn
-	 * được ghi; vô hại vì nó biến khỏi mọi đường đọc cùng tin.
+	 * RETURNING`: không trả dòng nào nghĩa là cặp đã có, thành 409 `LISTING_REVIEW_ALREADY_EXISTS`. Giữa kiểm điều kiện
+	 * và ghi không có cửa sổ đua: đủ điều kiện không bao giờ mất đi (chat bất biến); hai lần gọi đồng thời cùng cặp chỉ
+	 * một lần thắng nhờ khóa duy nhất. Nếu tin bị ẩn đúng giữa lúc kiểm và lúc ghi thì dòng vẫn được ghi; vô hại vì nó
+	 * biến khỏi mọi đường đọc cùng tin.
+	 *
+	 * Dòng đánh giá và thông báo `new_listing_review` cho chủ trọ của tin ghi trong MỘT giao dịch ngắn (spec 0021 AC-4,
+	 * AC-7): thông báo chỉ ghi khi dòng thật sự mới được chèn, nên cặp đã có (409) không sinh gì; xóa rồi viết lại ra
+	 * dòng mới nhưng khóa chống trùng theo cặp (tin, người viết) chặn thông báo thứ hai. 409 ném SAU giao dịch.
 	 */
 	async create(
 		user: RequestUser,
@@ -119,12 +127,24 @@ export class ListingReviewsService {
 			))
 		)
 			throw new AppException(ErrorCode.LISTING_REVIEW_NOT_ELIGIBLE);
-		const row = await this.repository.insertIfAbsent(
-			user.userId,
-			listingId,
-			dto.stars,
-			dto.comment ?? null,
-		);
+		const row = await this.transactions.run(async (tx) => {
+			const inserted = await this.repository.insertIfAbsent(
+				user.userId,
+				listingId,
+				dto.stars,
+				dto.comment ?? null,
+				tx,
+			);
+			if (inserted !== null) {
+				await this.notifications.newListingReview(tx, {
+					reviewId: inserted.id,
+					authorId: user.userId,
+					listingId,
+					stars: dto.stars,
+				});
+			}
+			return inserted;
+		});
 		if (row === null)
 			throw new AppException(ErrorCode.LISTING_REVIEW_ALREADY_EXISTS);
 		return toMyReview(row, null);

@@ -18,6 +18,7 @@ import { AppConfigModule } from './config/app-config.module';
 import { PrismaModule } from './database/prisma.module';
 import { MembershipsModule } from './memberships/memberships.module';
 import { ModerationModule } from './moderation/moderation.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { OrdersModule } from './orders/orders.module';
 import { PlansModule } from './plans/plans.module';
 import { PropertiesModule } from './properties/properties.module';
@@ -48,6 +49,7 @@ import { UsersModule } from './users/users.module';
 		ReviewsModule,
 		ListingReviewsModule,
 		ListingReportsModule,
+		NotificationsModule,
 		StatisticsModule,
 		HealthModule,
 	],

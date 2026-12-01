@@ -84,7 +84,7 @@ describe('hasUser', () => {
 describe('giới hạn tần suất: bảng RATE_LIMITS', () => {
 	const groups = Object.keys(RATE_LIMITS) as RateLimitGroup[];
 
-	it('có đủ hai mươi nhóm: spec đăng nhập AC-10, đổi mật khẩu, nhà trọ và ảnh tin AC-15 (spec 0002), đơn mua gói (spec 0004 AC-13), theo dõi chủ trọ (spec 0005 AC-9), lưu tin yêu thích (spec 0006 AC-8), sửa hồ sơ (spec 0008 AC-9), chat (spec 0013 AC-12), đánh giá chủ trọ (spec 0014 AC-13) và báo cáo tin (spec 0019 AC-12)', () => {
+	it('có đủ hai mươi hai nhóm: spec đăng nhập AC-10, đổi mật khẩu, nhà trọ và ảnh tin AC-15 (spec 0002), đơn mua gói (spec 0004 AC-13), theo dõi chủ trọ (spec 0005 AC-9), lưu tin yêu thích (spec 0006 AC-8), sửa hồ sơ (spec 0008 AC-9), chat (spec 0013 AC-12), đánh giá chủ trọ (spec 0014 AC-13), báo cáo tin (spec 0019 AC-12) và thông báo trong app (spec 0021 AC-17)', () => {
 		expect([...groups].sort()).toEqual(
 			[
 				'changePassword',
@@ -97,6 +97,8 @@ describe('giới hạn tần suất: bảng RATE_LIMITS', () => {
 				'listingWrite',
 				'login',
 				'messageWrite',
+				'notificationRead',
+				'notificationWrite',
 				'orderWrite',
 				'profileWrite',
 				'propertyWrite',
@@ -147,6 +149,8 @@ describe('giới hạn tần suất: bảng RATE_LIMITS', () => {
 		expect(Object.keys(RATE_LIMITS.chatRead)).toEqual(['user']);
 		expect(Object.keys(RATE_LIMITS.reviewWrite)).toEqual(['user']);
 		expect(Object.keys(RATE_LIMITS.reportWrite)).toEqual(['user']);
+		expect(Object.keys(RATE_LIMITS.notificationRead)).toEqual(['user']);
+		expect(Object.keys(RATE_LIMITS.notificationWrite)).toEqual(['user']);
 		expect(Object.keys(RATE_LIMITS.publicRead)).toEqual(['ip']);
 		expect(Object.keys(RATE_LIMITS.publicDetail).sort()).toEqual([
 			'ip',
@@ -161,7 +165,7 @@ describe('giới hạn tần suất: bảng RATE_LIMITS', () => {
 		expect(withEmail.sort()).toEqual(['forgotPassword', 'login']);
 	});
 
-	it('con số đúng bảng đã chốt ngày 2026-10-12, cộng nhóm nhà trọ và ảnh tin chốt ngày 2026-10-14, nhóm đơn chốt ngày 2026-10-19, các nhóm theo dõi, lưu tin chốt ngày 2026-10-20, nhóm sửa hồ sơ chốt ngày 2026-10-21 hai nhóm chat đầu chốt ngày 2026-11-05 (nhóm đọc là đề xuất của spec), nhóm đánh giá chốt ngày 2026-11-07 và nhóm báo cáo tin chốt ngày 2026-11-30', () => {
+	it('con số đúng bảng đã chốt ngày 2026-10-12, cộng nhóm nhà trọ và ảnh tin chốt ngày 2026-10-14, nhóm đơn chốt ngày 2026-10-19, các nhóm theo dõi, lưu tin chốt ngày 2026-10-20, nhóm sửa hồ sơ chốt ngày 2026-10-21 hai nhóm chat đầu chốt ngày 2026-11-05 (nhóm đọc là đề xuất của spec), nhóm đánh giá chốt ngày 2026-11-07, nhóm báo cáo tin chốt ngày 2026-11-30 và hai nhóm thông báo trong app (đề xuất của spec 0021, 2026-12-01)', () => {
 		const minute = 60 * 1000;
 		const hour = 60 * minute;
 		expect(RATE_LIMITS).toEqual({
@@ -189,6 +193,8 @@ describe('giới hạn tần suất: bảng RATE_LIMITS', () => {
 			chatRead: { user: { limit: 120, ttlMs: minute } },
 			reviewWrite: { user: { limit: 20, ttlMs: hour } },
 			reportWrite: { user: { limit: 10, ttlMs: hour } },
+			notificationRead: { user: { limit: 120, ttlMs: minute } },
+			notificationWrite: { user: { limit: 60, ttlMs: minute } },
 			publicRead: { ip: { limit: 300, ttlMs: minute } },
 			publicDetail: {
 				ip: { limit: 300, ttlMs: minute },

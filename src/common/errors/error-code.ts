@@ -101,6 +101,10 @@ export enum ErrorCode {
 	LISTING_REPORT_ALREADY_OPEN = 'LISTING_REPORT_ALREADY_OPEN',
 	LISTING_REPORT_STATE_INVALID = 'LISTING_REPORT_STATE_INVALID',
 	CANNOT_REPORT_OWN_LISTING = 'CANNOT_REPORT_OWN_LISTING',
+
+	// Thông báo trong app (spec 0021). Dùng lại INVALID_ID, VALIDATION_FAILED, PERMISSION_DENIED, ACCOUNT_LOCKED, RATE_LIMITED.
+	NOTIFICATION_NOT_FOUND = 'NOTIFICATION_NOT_FOUND',
+	NOTIFICATION_TYPE_NOT_APPLICABLE = 'NOTIFICATION_TYPE_NOT_APPLICABLE',
 }
 
 export interface ErrorDefinition {
@@ -447,6 +451,16 @@ export const ERRORS: Record<ErrorCode, ErrorDefinition> = {
 	[ErrorCode.CANNOT_REPORT_OWN_LISTING]: {
 		status: HttpStatus.CONFLICT,
 		message: 'Bạn không thể báo cáo tin của chính mình.',
+	},
+	// Thông báo không có, hoặc của người khác: hai trường hợp cùng 404 để không lộ sự tồn tại (spec 0021 AC-10).
+	[ErrorCode.NOTIFICATION_NOT_FOUND]: {
+		status: HttpStatus.NOT_FOUND,
+		message: 'Không tìm thấy thông báo.',
+	},
+	// Loại hợp lệ nhưng không áp dụng cho loại tài khoản của người gọi, ví dụ chủ trọ gửi `order_paid` (spec 0021 AC-12).
+	[ErrorCode.NOTIFICATION_TYPE_NOT_APPLICABLE]: {
+		status: HttpStatus.BAD_REQUEST,
+		message: 'Loại thông báo này không áp dụng cho tài khoản của bạn.',
 	},
 };
 

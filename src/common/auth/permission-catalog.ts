@@ -110,6 +110,15 @@ export const PERMISSION_CATALOG = {
 		ownerScoped: true,
 		adminActions: ['moderate'],
 	},
+	// Thông báo trong app (spec 0021). `read` canh ba route `GET`, `update` canh ba route ghi (đánh dấu đã đọc, đọc hết,
+	// đổi công tắc). Mỗi người chỉ chạm thông báo của chính mình, kể cả admin. Mặc định cấp cho `landlord` bằng migration,
+	// `tenant` không được cấp nên người tìm trọ nhận 403 ở cả sáu route. Module không có hành động chỉ admin, và không có
+	// hành động nào thêm vào module đã có, nên không gặp bẫy "manage bung ra hành động mới".
+	notification: {
+		actions: ['read', 'update'],
+		ownerScoped: true,
+		adminActions: [],
+	},
 } as const satisfies Record<string, ModuleDefinition>;
 
 export type PermissionModule = keyof typeof PERMISSION_CATALOG;

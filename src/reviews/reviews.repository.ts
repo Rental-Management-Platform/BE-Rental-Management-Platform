@@ -91,14 +91,17 @@ export class ReviewsRepository {
 	 * Ghi đánh giá bằng MỘT câu `INSERT ... ON CONFLICT (author_id, landlord_id) DO NOTHING RETURNING` (spec 0014
 	 * AC-5). Trả `null` khi cặp đã có đánh giá (không ghi gì); hai lần gọi đồng thời cùng cặp ra đúng một dòng. `id`,
 	 * `status` ban đầu `visible`, `created_at` và `updated_at` do DB sinh. `comment` là `null` khi không có nhận xét.
+	 * `tx` là giao dịch của nơi gọi, để dòng đánh giá và thông báo `new_review` cùng thành công hay cùng hủy (spec 0021
+	 * AC-3, AC-7); vắng thì chạy ngoài giao dịch.
 	 */
 	async insertIfAbsent(
 		authorId: string,
 		landlordId: string,
 		stars: number,
 		comment: string | null,
+		tx?: Prisma.TransactionClient,
 	): Promise<OwnReviewRow | null> {
-		const rows = await this.prisma.$queryRaw<OwnReviewRow[]>`
+		const rows = await (tx ?? this.prisma).$queryRaw<OwnReviewRow[]>`
 			INSERT INTO reviews (author_id, landlord_id, stars, comment)
 			VALUES (${authorId}::uuid, ${landlordId}::uuid, ${stars}::smallint, ${comment}::text)
 			ON CONFLICT (author_id, landlord_id) DO NOTHING

@@ -1,6 +1,6 @@
 # Tài liệu API và nghiệp vụ cho Frontend
 
-Cập nhật lần cuối: 2026-11-30 (xem mục [Nhật ký thay đổi](#11-nhật-ký-thay-đổi) để biết thay đổi gần nhất).
+Cập nhật lần cuối: 2026-12-01 (xem mục [Nhật ký thay đổi](#11-nhật-ký-thay-đổi) để biết thay đổi gần nhất).
 
 File này do đội backend giữ và **cập nhật cùng mỗi thay đổi API**. Mục đích: để bên FE hiểu hệ thống làm gì, mỗi màn hình cần gọi API nào, xử lý lỗi ra sao, và **vì sao** hệ thống quyết định như vậy (nguyên tắc nghiệp vụ ở mục 8). Đi kèm file này là bộ request thử trong Postman: [`postman-collection.json`](postman-collection.json) (import vào Postman để gọi thử từng API).
 
@@ -38,7 +38,7 @@ Phụ lục: [A. Bảng tra nhanh mọi API](#phụ-lục-a-bảng-tra-nhanh-m�
 
 ## 1. Hệ thống làm gì
 
-Nền tảng quản lý và cho thuê nhà trọ. Hiện backend đã có phần **tài khoản và phân quyền**, danh mục địa chỉ và tiện ích, **nhà trọ của chủ trọ** (tạo, xem, sửa, xóa mềm) và **tin đăng** (đăng, sửa, ẩn, hiện, xóa; khách xem danh sách và chi tiết); **bảng giá gói** cùng phần admin quản lý gói (mục 6.26), **đơn mua gói và thanh toán thử** (mục 6.27); **gói đổi hạn mức tin** (mục 6.25); **ảnh của tin** (tải lên, xóa và xem ảnh, mục 6.28); **admin kiểm duyệt tin** (tìm, ẩn, gỡ ẩn kèm lý do, mục 6.29) và **admin quản lý danh mục phường và tiện ích** (mục 6.30); **hồ sơ công khai của chủ trọ** với số người theo dõi, tổng lượt xem và số tin đang hiện (mục 6.31), **theo dõi và bỏ theo dõi chủ trọ** (mục 6.32), **lưu tin yêu thích** của người tìm trọ (mục 6.33), cùng **danh sách người dùng cho admin** để tìm tài khoản cần khóa hay mở khóa (mục 6.34), và **hồ sơ cá nhân** để xem và sửa tên, số điện thoại của chính mình (mục 6.35), cùng **danh sách đơn mua gói của mọi chủ trọ** cho admin để kiểm tra ai đã mua gói nào và cộng tiền đã trả (mục 6.37), và **thống kê doanh thu** theo gói, theo ngày hoặc tháng (mục 6.38), **chat giữa người tìm trọ và chủ trọ** (mục 6.39) và **đánh giá chủ trọ** trên hồ sơ công khai (mục 6.40), cùng **thống kê cho chủ trọ** (mục 6.42) và **thống kê tổng quan cho admin** (mục 6.43: tài khoản, chủ trọ theo gói, tin, lượt xem, tương tác, việc cần xử lý), cùng **báo cáo tin có nội dung không phù hợp** (mục 6.44: người dùng báo một tin, admin xem và ghi nhận kết quả).
+Nền tảng quản lý và cho thuê nhà trọ. Hiện backend đã có phần **tài khoản và phân quyền**, danh mục địa chỉ và tiện ích, **nhà trọ của chủ trọ** (tạo, xem, sửa, xóa mềm) và **tin đăng** (đăng, sửa, ẩn, hiện, xóa; khách xem danh sách và chi tiết); **bảng giá gói** cùng phần admin quản lý gói (mục 6.26), **đơn mua gói và thanh toán thử** (mục 6.27); **gói đổi hạn mức tin** (mục 6.25); **ảnh của tin** (tải lên, xóa và xem ảnh, mục 6.28); **admin kiểm duyệt tin** (tìm, ẩn, gỡ ẩn kèm lý do, mục 6.29) và **admin quản lý danh mục phường và tiện ích** (mục 6.30); **hồ sơ công khai của chủ trọ** với số người theo dõi, tổng lượt xem và số tin đang hiện (mục 6.31), **theo dõi và bỏ theo dõi chủ trọ** (mục 6.32), **lưu tin yêu thích** của người tìm trọ (mục 6.33), cùng **danh sách người dùng cho admin** để tìm tài khoản cần khóa hay mở khóa (mục 6.34), và **hồ sơ cá nhân** để xem và sửa tên, số điện thoại của chính mình (mục 6.35), cùng **danh sách đơn mua gói của mọi chủ trọ** cho admin để kiểm tra ai đã mua gói nào và cộng tiền đã trả (mục 6.37), và **thống kê doanh thu** theo gói, theo ngày hoặc tháng (mục 6.38), **chat giữa người tìm trọ và chủ trọ** (mục 6.39) và **đánh giá chủ trọ** trên hồ sơ công khai (mục 6.40), cùng **thống kê cho chủ trọ** (mục 6.42) và **thống kê tổng quan cho admin** (mục 6.43: tài khoản, chủ trọ theo gói, tin, lượt xem, tương tác, việc cần xử lý), cùng **báo cáo tin có nội dung không phù hợp** (mục 6.44: người dùng báo một tin, admin xem và ghi nhận kết quả), cùng **thông báo trong app** cho chủ trọ và admin (mục 6.46: chuông thông báo, số chưa đọc, công tắc từng loại).
 
 ### Ba loại tài khoản
 
@@ -92,6 +92,7 @@ Mỗi tài khoản chỉ thuộc **một** loại, chọn lúc đăng ký và **
 | Thống kê cho chủ trọ: tin theo trạng thái và hạn mức, lượt xem và top tin, lượt lưu và người theo dõi, điểm đánh giá, chat, tiền đã chi, mỗi số theo kỳ kèm kỳ trước và phần trăm đổi, chuỗi theo ngày giờ Việt Nam (`GET /me/statistics`) | Có (mới, mục 6.42: mốc 1 ngày 2026-11-16, mốc 2 ngày 2026-11-18) |
 | Thống kê tổng quan cho admin: tài khoản theo loại và trạng thái kèm đăng ký mới, chủ trọ đang có gói, đang dùng thử và hết kỳ, tin theo trạng thái kèm số đang hiện công khai và tin mới theo phường, lượt xem, tương tác (chat, tin nhắn, đánh giá, theo dõi, lưu), những gì đang bị admin ẩn cần xử lý, mỗi số theo kỳ kèm kỳ trước và phần trăm đổi, chuỗi theo ngày giờ Việt Nam (`GET /statistics/overview`) | Có (mới, 2026-11-18, mục 6.43; đủ bảy khối từ mốc 2) |
 | Báo cáo tin có nội dung không phù hợp: người đã đăng nhập báo một tin đang hiện công khai bằng lý do chọn sẵn và ghi chú (`POST /listings/:id/reports`); admin xem danh sách có lọc, mở chi tiết và ghi nhận đã xử lý hay bác bỏ kèm lý do (`GET /moderation/listing-reports`, `GET /moderation/listing-reports/:id`, `POST /moderation/listing-reports/:id/resolve` và `/dismiss`); người báo xem lại báo cáo của mình và biết "đã báo tin này chưa" (`GET /me/reports`). Báo cáo không tự ẩn tin | Có (mới, 2026-11-30, mục 6.44; đủ hai mốc) |
+| Thông báo trong app cho chủ trọ và admin: danh sách có phân trang, số chưa đọc cho cái chuông, đánh dấu đã đọc từng cái hoặc tất cả, bật tắt từng loại (`GET /me/notifications`, `GET /me/notifications/unread-count`, `PATCH /me/notifications/:id/read`, `POST /me/notifications/read-all`, `GET` và `PATCH /me/notification-preferences`). Có **sáu loại thông báo thật**: chủ trọ được báo khi admin ẩn tin của họ (kèm lý do), khi có người theo dõi mới, khi có đánh giá chủ trọ mới và khi có đánh giá phòng mới; mọi admin được báo khi một tin bị báo cáo và khi một đơn thành `paid`. Hỏi lại bằng REST, chưa có kênh đẩy | Có (mới, 2026-12-01, mục 6.46; mốc 1 nối hai loại, mốc 2 nối bốn loại còn lại). Chỉ còn thiếu thông báo mẫu trong `npm run seed:demo` |
 
 ---
 
@@ -284,6 +285,8 @@ Lưu ý: **một trường có thể xuất hiện nhiều lần** trong `errors
 | `LISTING_REPORT_ALREADY_OPEN` | 409 | Báo cáo tin (6.44): người gọi đã có một báo cáo còn `open` cho tin này. Đóng rồi thì báo lại được | Đổi nút thành "đã báo cáo, đang chờ xử lý". Không cần tải lại gì |
 | `LISTING_REPORT_STATE_INVALID` | 409 | Báo cáo tin (6.44): admin đóng một báo cáo đã được đóng (resolve hay dismiss rồi), kể cả khi hai admin đóng cùng lúc | Tải lại dòng rồi cập nhật nút |
 | `CANNOT_REPORT_OWN_LISTING` | 409 | Báo cáo tin (6.44): chủ trọ báo cáo tin của chính mình | Ẩn nút "Báo cáo tin" ở tin của chính mình |
+| `NOTIFICATION_NOT_FOUND` | 404 | Thông báo (6.46): đánh dấu đã đọc một id không có, **hoặc là id của thông báo người khác** (hai trường hợp cùng 404, không lộ sự tồn tại) | Bỏ dòng đó khỏi danh sách và tải lại |
+| `NOTIFICATION_TYPE_NOT_APPLICABLE` | 400 | Thông báo (6.46): `PATCH /me/notification-preferences` gửi một `type` hợp lệ nhưng không áp dụng cho loại tài khoản của người gọi (chủ trọ gửi `order_paid`, admin gửi `new_follower`). Không phần tử nào đổi | Chỉ dựng công tắc cho các `type` mà `GET /me/notification-preferences` trả về |
 | `CANNOT_LOCK_SELF` | 409 | Admin tự khóa chính mình | Hiện `message` |
 | `ACCOUNT_ALREADY_LOCKED` | 409 | Khóa tài khoản đang bị khóa | Làm mới trạng thái trên giao diện |
 | `ACCOUNT_NOT_LOCKED` | 409 | Mở khóa tài khoản không bị khóa | Làm mới trạng thái trên giao diện |
@@ -294,7 +297,7 @@ Lưu ý: **một trường có thể xuất hiện nhiều lần** trong `errors
 
 ### Lỗi 429 `RATE_LIMITED`: gọi quá nhanh
 
-Chỉ **sáu API đăng nhập và mật khẩu, các API ghi nhà trọ, tin, tải ảnh, đơn, theo dõi chủ trọ, lưu tin, sửa hồ sơ, hai API ghi của chat, ba API ghi đánh giá, một API gửi báo cáo tin, và mười một API đọc (hai của tin, một của bảng giá, hai của hồ sơ chủ trọ gồm hồ sơ và danh sách tin, một của tin đã lưu, ba của chat, hai của đánh giá)** có giới hạn (các API đọc khác thì chưa). Body lỗi cùng dạng như mọi lỗi khác (có `requestId`), kèm header **`Retry-After`**: số giây còn phải đợi (số nguyên, ít nhất 1). Mỗi API đếm riêng, nên bị chặn đăng nhập không làm hỏng việc đọc `GET /auth/me` hay đăng xuất.
+Chỉ **sáu API đăng nhập và mật khẩu, các API ghi nhà trọ, tin, tải ảnh, đơn, theo dõi chủ trọ, lưu tin, sửa hồ sơ, hai API ghi của chat, ba API ghi đánh giá, một API gửi báo cáo tin, sáu API thông báo (ba đọc, ba ghi), và mười một API đọc (hai của tin, một của bảng giá, hai của hồ sơ chủ trọ gồm hồ sơ và danh sách tin, một của tin đã lưu, ba của chat, hai của đánh giá)** có giới hạn (các API đọc khác thì chưa). Body lỗi cùng dạng như mọi lỗi khác (có `requestId`), kèm header **`Retry-After`**: số giây còn phải đợi (số nguyên, ít nhất 1). Mỗi API đếm riêng, nên bị chặn đăng nhập không làm hỏng việc đọc `GET /auth/me` hay đăng xuất.
 
 | API | Giới hạn theo IP | Giới hạn theo email (hoặc người dùng) | Bị chặn trong |
 |---|---|---|---|
@@ -323,6 +326,8 @@ Chỉ **sáu API đăng nhập và mật khẩu, các API ghi nhà trọ, tin, t
 | `GET /landlords/:id/reviews` (công khai, danh sách đánh giá) và `GET /landlords/:id/review` (đánh giá của tôi, cần đăng nhập) | 300 lần mỗi phút **cho mỗi API** (hai API đếm riêng, theo IP) | không | 1 phút |
 | `GET /me/favorites` (tin đã lưu, cần đăng nhập) | 300 lần mỗi phút | không | 1 phút |
 | `GET /me/reports` (báo cáo của tôi, cần đăng nhập) | 300 lần mỗi phút (API này đếm riêng) | không | 1 phút |
+| `GET /me/notifications`, `GET /me/notifications/unread-count`, `GET /me/notification-preferences` (đọc thông báo) | không | 120 lần mỗi phút **cho mỗi API** (ba API đếm riêng, theo người dùng đang đăng nhập). Hỏi số chưa đọc mỗi 30 giây chỉ tốn 2 lần mỗi phút | 1 phút |
+| `PATCH /me/notifications/:id/read`, `POST /me/notifications/read-all`, `PATCH /me/notification-preferences` (ghi thông báo) | không | 60 lần mỗi phút **cho mỗi API** (ba API đếm riêng, theo người dùng đang đăng nhập) | 1 phút |
 | `GET /listings/:slugCode` (công khai) | 300 lần mỗi phút | 60 lần mỗi phút, **chỉ khi request có access token hợp lệ** (khách không bị bộ đếm này, chỉ chịu giới hạn theo IP) | 1 phút |
 
 API của admin (kiểm duyệt tin, đánh giá và báo cáo tin, danh mục phường và tiện ích, tham số hệ thống, quản lý gói, quyền và khóa tài khoản) **không có giới hạn tần suất thêm**.
@@ -427,7 +432,7 @@ Admin có tất cả quyền. Quyền của `landlord` và `tenant` nằm trong 
 | Loại | Quyền mặc định |
 |---|---|
 | `tenant` (17 quyền) | `profile:read`, `profile:update`, `favorite:read`, `favorite:create`, `favorite:delete`, `follow:create`, `follow:delete`, `conversation:read`, `conversation:create`, `conversation:update`, `message:create`, `review:read`, `review:create`, `review:update`, `review:delete`, `report:create`, `report:read` |
-| `landlord` (20 quyền) | `profile:read`, `profile:update`, `property:read`, `property:create`, `property:update`, `property:delete`, `listing:read`, `listing:create`, `listing:update`, `listing:delete`, `order:create`, `order:read`, `order:cancel`, `subscription:read`, `conversation:read`, `conversation:update`, `message:create`, `statistic:read`, `report:create`, `report:read` |
+| `landlord` (22 quyền) | `profile:read`, `profile:update`, `property:read`, `property:create`, `property:update`, `property:delete`, `listing:read`, `listing:create`, `listing:update`, `listing:delete`, `order:create`, `order:read`, `order:cancel`, `subscription:read`, `conversation:read`, `conversation:update`, `message:create`, `statistic:read`, `report:create`, `report:read`, `notification:read`, `notification:update` |
 | `admin` | Tất cả |
 
 Quyền admin chỉnh được **chỉ gồm hành động lẻ** của các module không dành riêng cho admin. Các hành động trong cột "Chỉ admin" bên dưới và mọi khóa `module:manage` không thể cấp cho landlord hay tenant.
@@ -448,6 +453,7 @@ Bảng này gom **quyền mặc định** với **luật cố định trong code
 | Đánh giá phòng (mục 6.41): viết, sửa, xóa, xem đánh giá của mình về một tin | Không (401). Khách **đọc** được danh sách đánh giá của tin | Có, **sau khi chủ trọ đã trả lời về chính tin đó trong chat**; mỗi tin một đánh giá | Mặc định 403 (admin cấp `review:*` thì được, nhưng không tự đánh giá phòng của mình: 409 `CANNOT_REVIEW_SELF`) | **Luôn 403**, kể cả có quyền |
 | Báo cáo tin (mục 6.44): gửi báo cáo một tin đang hiện công khai; xem lại báo cáo của mình (`GET /me/reports`) | Không (401) | Có (một báo cáo `open` mỗi tin; 10 lần mỗi giờ; chỉ thấy báo cáo của chính mình) | Có, **trừ tin của chính mình** (409 `CANNOT_REPORT_OWN_LISTING`); cũng chỉ thấy báo cáo do chính mình gửi | **Luôn 403**, kể cả có quyền (admin ẩn tin thẳng được, đọc bằng `/moderation/listing-reports`) |
 | Báo cáo tin: xem danh sách, mở chi tiết, đóng báo cáo (`/moderation/listing-reports`) | Không (401) | 403 | 403 (chủ trọ không có API nào thấy báo cáo về tin của mình) | Có (`report:moderate`, chỉ admin giữ) |
+| Thông báo trong app (mục 6.46): danh sách, số chưa đọc, đánh dấu đã đọc, công tắc từng loại | Không (401) | **403** `PERMISSION_DENIED` ở cả sáu API: người tìm trọ chưa có thông báo nào. Admin cấp `notification:*` cho `tenant` thì gọi được nhưng chỉ thấy danh sách rỗng và công tắc rỗng | Có, thông báo của **chính mình** (bốn loại) | Có, thông báo của **chính mình** (hai loại). Không có API nào đọc thông báo của người khác, kể cả admin |
 | Nhà trọ (`/properties`) | Không (401) | Mặc định 403 | Có, **chỉ nhà trọ của mình** | Có quyền nhưng cũng chỉ nhà trọ của chính mình (thực tế không dùng) |
 | Tin của mình: đăng, sửa, ẩn, hiện, xóa, tải ảnh, `/me/listings` | Không (401) | Mặc định 403 | Có, **chỉ tin của mình**. Đăng và hiện lại còn phải trong hạn mức (`MEMBERSHIP_REQUIRED`, `LISTING_QUOTA_REACHED`) | Đăng tin: 403 `MEMBERSHIP_REQUIRED` (không có kỳ dùng thử). Sửa, xóa tin người khác: 403 `NOT_RESOURCE_OWNER` |
 | Kỳ dùng thử và hạn mức (`GET /me/membership`) | Không (401) | 403 | Có | Gọi được nhưng luôn `state = expired`, `listingLimit = 0` |
@@ -465,6 +471,7 @@ Sáu luật cố định đáng nhớ:
 - **Admin không viết, sửa, xóa hay xem đánh giá "của tôi"**: bốn API `/landlords/:id/review` (6.40) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `review:*`. Admin chỉ đọc danh sách công khai và ẩn, gỡ ẩn bằng `review:moderate`.
 - **Đánh giá phòng dùng chung bốn khóa `review:*` với đánh giá chủ trọ** (6.41): ai được viết đánh giá chủ trọ thì cũng được viết đánh giá phòng về mặt quyền; điều kiện chat khác nhau (chính tin này, hay bất kỳ tin nào của chủ trọ). Admin cũng bị 403 ở bốn API `/listings/:id/review`.
 - **Admin không báo cáo tin**: `POST /listings/:id/reports` và `GET /me/reports` (6.44) trả 403 `PERMISSION_DENIED` cho admin dù `permissions` có `report:create` và `report:read`. Admin chỉ đọc và đóng báo cáo bằng bốn API `/moderation/listing-reports` (`report:moderate`, chỉ admin giữ). Chủ trọ của tin không có API nào để thấy báo cáo hay số báo cáo về tin của mình.
+- **Thông báo là của riêng từng người** (6.46): cả sáu API chỉ đọc và đổi thông báo của người trong token, kể cả admin. Admin **không** bị chặn như ở chat hay đánh giá: admin có thông báo của riêng mình (hai loại). Người tìm trọ nhận 403 ở cả sáu API. Token cấp trước 2026-12-01 chưa có khóa `notification:*`, nên chủ trọ và admin cần refresh (hoặc đăng nhập lại) mới dùng được.
 
 ### Danh mục quyền hiện có
 
@@ -489,8 +496,9 @@ Sáu luật cố định đáng nhớ:
 | `review` | read, create, update, delete, moderate | có | `moderate` | có (mục 6.40): `read`, `create`, `update`, `delete` cho bốn API của người viết, `moderate` cho ba API kiểm duyệt. Admin giữ cả năm nhưng bốn API của người viết vẫn 403. Bốn khóa của người viết cũng canh bốn API đánh giá phòng (6.41), và `moderate` cũng canh ba API kiểm duyệt đánh giá phòng (`/moderation/listing-reviews`, 6.41) |
 | `statistic` | read, report | có | `report` | có: `read` cho `GET /me/statistics` (mục 6.42; admin giữ nhưng vẫn bị 403 vì Service chỉ cho tài khoản `landlord`), `report` cho `GET /statistics/overview` (mục 6.43, chỉ admin). Từ 2026-11-18 token chủ trọ mới mang `statistic:read`, không còn gộp thành `statistic:manage`; token cũ vẫn mang `statistic:manage` và vẫn xem được màn hình của chủ trọ |
 | `report` | read, create, moderate | có | `moderate` | có (mục 6.44): `create` cho `POST /listings/:id/reports`; `read` cho `GET /me/reports`; `moderate` cho bốn API `/moderation/listing-reports`. Mặc định `tenant` và `landlord` giữ `create` và `read`, không giữ `moderate`; cấp `moderate` hay `manage` cho loại khác admin là 400 `PERMISSION_ADMIN_ONLY`. Admin giữ cả ba nhưng `POST` và `GET /me/reports` của người báo vẫn 403 |
+| `notification` | read, update | có | | có (mục 6.46): `read` cho ba API `GET`, `update` cho ba API ghi (đánh dấu đã đọc, đọc hết, đổi công tắc). Không có hành động chỉ admin. Mặc định chỉ `landlord` giữ cả hai; `tenant` không giữ; admin giữ qua `manage` trong code và chỉ thấy thông báo của chính mình |
 
-Danh mục chỉ có **17 module** của bản MVP (thêm `conversation` và `message` ngày 2026-11-05, `review` ngày 2026-11-07, `statistic` ngày 2026-11-16, `report` ngày 2026-11-30: module `report` từng bị gỡ ngày 2026-10-12 cùng báo cáo tin xấu, nay quay lại cùng tính năng báo cáo tin ở mục 6.44). Các module `contact`, `verification`, `boost`, `product`, `inspection`, `ad`, `expense`, `finance`, `dashboard`, `stats` và hai hành động `order:refund`, `order:gift` đã bị gỡ (xem nhật ký 2026-10-12). Khóa của chúng không còn hợp lệ: gửi lên `PATCH /account-types/:key` sẽ nhận 400 `PERMISSION_UNKNOWN`.
+Danh mục chỉ có **18 module** của bản MVP (thêm `conversation` và `message` ngày 2026-11-05, `review` ngày 2026-11-07, `statistic` ngày 2026-11-16, `report` ngày 2026-11-30: module `report` từng bị gỡ ngày 2026-10-12 cùng báo cáo tin xấu, nay quay lại cùng tính năng báo cáo tin ở mục 6.44; `notification` ngày 2026-12-01 cùng thông báo trong app ở mục 6.46). Các module `contact`, `verification`, `boost`, `product`, `inspection`, `ad`, `expense`, `finance`, `dashboard`, `stats` và hai hành động `order:refund`, `order:gift` đã bị gỡ (xem nhật ký 2026-10-12). Khóa của chúng không còn hợp lệ: gửi lên `PATCH /account-types/:key` sẽ nhận 400 `PERMISSION_UNKNOWN`.
 
 ### Quyền đổi thì FE thấy khi nào
 
@@ -1335,6 +1343,7 @@ Cần nhớ:
 - **Nâng gói phải chờ.** Mọi đơn đã trả đều nối vào cuối kỳ cuối cùng, kể cả khi là gói khác. Chủ trọ đang có gói 5 tin mua gói 15 tin thì hạn mức 15 chỉ có hiệu lực từ lúc kỳ 5 tin hết; không có đổi gói ngay, không cắt gói cũ, không hoàn tiền. FE nên nói rõ điều này ở bước xác nhận đơn khi `subscription` khác `null`.
 - `paid` **không chứng minh đã thu tiền** (đây là thanh toán thử). Đừng hiển thị như biên lai thật.
 - Ba lệnh ghi (`POST /orders`, `/pay`, `/cancel`) giới hạn 30 lần mỗi giờ cho mỗi API theo người dùng (429 `RATE_LIMITED`, mục 3).
+- **Thanh toán thành công báo cho admin** (từ 2026-12-01, mục 6.46): đơn vừa thành `paid` thì mọi admin chưa bị xóa tài khoản (kể cả admin đang bị khóa) nhận một thông báo `order_paid`, ghi **trong cùng giao dịch** với đơn và kỳ gói. Chỉ lần thanh toán thật sự đổi đơn sang `paid` mới sinh thông báo: bấm lần hai, bấm đồng thời, hủy đơn và mọi lỗi (`ORDER_STATE_INVALID`, `PLAN_INACTIVE`, 403, 404) đều không sinh. Phản hồi của `POST /orders/:id/pay` **không đổi** một trường nào. Nếu việc ghi thông báo lỗi thì đơn cũng không thành `paid` và API trả lỗi.
 
 ### 6.28 Ảnh của tin
 
@@ -1447,6 +1456,7 @@ Cần nhớ:
 - Lệnh ẩn nhận cả hai trạng thái nguồn. Admin ẩn đúng lúc chủ trọ bấm ẩn hoặc hiện thì **admin luôn thắng** (6.23). Hai admin ẩn cùng một tin cùng lúc thì một người nhận 200, người kia nhận 409 `LISTING_STATE_INVALID` và chỉ có đúng một dòng lịch sử.
 - Tin bị ẩn biến khỏi danh sách, chi tiết và ảnh công khai ngay (6.19, 6.20, 6.28). Chủ trọ thấy `status` là `hidden_by_admin` kèm `moderationReason` ở 6.21 và vẫn sửa được tin.
 - Admin **không sửa hay xóa tin của người khác** (kiểm chủ sở hữu, 403 `NOT_RESOURCE_OWNER`): admin chỉ ẩn và gỡ ẩn.
+- **Ẩn tin báo cho chủ trọ** (từ 2026-12-01, mục 6.46): mỗi lần `hide` đổi đúng một dòng thì chủ trọ của tin nhận một thông báo `listing_hidden` kèm tiêu đề tin và **lý do admin nhập**, ghi trong cùng giao dịch với việc ẩn và dòng lịch sử. Ẩn lần nữa sau khi gỡ ẩn là thông báo mới. **Gỡ ẩn không sinh thông báo.** `hide` bị từ chối (404, 409) không sinh. Chủ trọ đã bị xóa tài khoản không có thông báo; chủ trọ đang bị khóa vẫn có (mở khóa xem lại). Phản hồi của `hide` và `unhide` **không đổi** một trường nào. Admin ẩn tin còn khóa dòng chủ trọ trước khi đổi tin, nên hiếm khi có thể phải chờ ngắn nếu chủ trọ đang đăng hay hiện tin đúng lúc đó.
 
 ### 6.30 Quản lý phường, xã, đặc khu và tiện ích (admin)
 
@@ -1544,6 +1554,7 @@ Cần nhớ:
 - **Chủ trọ bị khóa** thì cả hồ sơ, theo dõi và bỏ theo dõi đều 404 `LANDLORD_NOT_FOUND`. Người đã theo dõi không mất dòng theo dõi: chủ trọ được mở khóa thì họ vẫn đang theo dõi và số trở lại như cũ. Gặp 404 khi bấm nút thì báo "chủ trọ không còn" và cập nhật lại trang.
 - **Số người theo dõi chỉ tính tài khoản đang hoạt động**, nên một người theo dõi bị khóa làm số giảm dù họ không bấm bỏ theo dõi.
 - Thứ tự kiểm lỗi: đăng nhập và quyền (401, 403), rồi `INVALID_ID` (400), rồi tự theo dõi (409), rồi chủ trọ (404). Riêng admin: id sai định dạng nhận 400 chứ không phải 403.
+- **Theo dõi báo chủ trọ** (từ 2026-12-01, mục 6.46): `POST` chèn một dòng theo dõi **mới** thì chủ trọ nhận một thông báo `new_follower` ẩn danh (không tên, không id người theo dõi), ghi trong cùng giao dịch với dòng theo dõi. `POST` lặp, và bỏ theo dõi rồi theo dõi lại, không sinh thêm: mỗi người theo dõi tối đa một thông báo cho mỗi chủ trọ, mãi mãi; `DELETE` không xóa thông báo nào. Chủ trọ đã tắt loại này thì không có thông báo nhưng theo dõi vẫn 200. Phản hồi, mã trạng thái và lỗi của hai API không đổi.
 - **Chưa có** danh sách "đang theo dõi" của người tìm trọ, danh sách người theo dõi cho chủ trọ, hay thông báo khi chủ trọ đăng tin mới (đã hoãn).
 
 ### 6.33 Lưu tin yêu thích
@@ -2211,6 +2222,8 @@ FE dùng `canReview` để quyết định hiện nút "Viết đánh giá" trê
 
 Không trường hợp lỗi nào ghi dòng. Thứ tự kiểm lỗi: đăng nhập, quyền, đọc lại tài khoản, giới hạn tần suất, rồi `INVALID_ID` và `VALIDATION_FAILED`, rồi (admin: 403), tự đánh giá (409), chủ trọ (404), đủ điều kiện (403), trùng (409).
 
+**Báo chủ trọ** (từ 2026-12-01, mục 6.46): đánh giá mới ghi thành công thì chủ trọ nhận một thông báo `new_review` (tên người viết, số sao, không nhận xét, không id người viết), ghi trong cùng giao dịch với đánh giá. Chỉ lần `POST` thật sự ghi dòng mới sinh thông báo: 409, 403, 400, 404 không sinh; **sửa đánh giá không sinh; xóa rồi viết lại không sinh thêm** (mỗi người viết tối đa một thông báo cho mỗi chủ trọ, mãi mãi). Người viết chưa có tên thì thông báo ghi "Một người tìm trọ". Chủ trọ đã tắt loại này thì không có thông báo nhưng đánh giá vẫn 201. Phản hồi, mã trạng thái và lỗi không đổi.
+
 #### Sửa đánh giá
 
 `PATCH /landlords/:id/review` · body `{ "stars": 3 }` hoặc `{ "comment": "Đã sửa" }` hoặc cả hai
@@ -2362,6 +2375,8 @@ Luật giá trị **giống hệt 6.40**: `stars` bắt buộc, số nguyên t�
 | 409 `LISTING_REVIEW_ALREADY_EXISTS` | Người gọi đã có đánh giá về tin này (kể cả đang bị ẩn). Muốn đổi thì `PATCH`, hoặc `DELETE` rồi viết lại. Bấm đúp hay hai tab cùng lúc: đúng một lần thành công, các lần còn lại 409 |
 
 Không trường hợp lỗi nào ghi dòng. Thứ tự kiểm lỗi: đăng nhập, quyền, đọc lại tài khoản, giới hạn tần suất, rồi `INVALID_ID` và `VALIDATION_FAILED`, rồi (admin: 403), tin hiện công khai (404), tự đánh giá (409), đủ điều kiện (403), trùng (409).
+
+**Báo chủ trọ của tin** (từ 2026-12-01, mục 6.46): đánh giá phòng mới ghi thành công thì chủ trọ của tin nhận một thông báo `new_listing_review` (id và tiêu đề tin chụp lúc này, tên người viết, số sao, không nhận xét, không id người viết), ghi trong cùng giao dịch với đánh giá. Quy tắc không thừa tính theo cặp (người viết, tin): sửa hay xóa rồi viết lại cùng phòng không sinh thêm, còn **cùng một người đánh giá hai phòng** của một chủ trọ ra **hai** thông báo. Đánh giá phòng không sinh `new_review` (hai loại tách bạch). Lỗi không sinh thông báo. Chủ trọ đã tắt loại này thì không có thông báo nhưng đánh giá vẫn 201. Phản hồi, mã trạng thái và lỗi không đổi.
 
 #### Sửa đánh giá
 
@@ -2744,6 +2759,8 @@ Không trường hợp lỗi nào ghi dòng. Thứ tự kiểm lỗi: đăng nh�
 
 **Mỗi người chỉ có tối đa một báo cáo `open` cho mỗi tin.** Khi admin đã đóng báo cáo (`resolved` hay `dismissed`) thì người đó báo lại được chính tin đó và ra một báo cáo mới. Báo cáo của người khác về cùng tin không ảnh hưởng. Người báo không rút lại hay sửa được báo cáo `open`.
 
+**Báo admin** (từ 2026-12-01, mục 6.46): báo cáo mới ghi thành công thì **mỗi** admin chưa bị xóa tài khoản (kể cả admin đang bị khóa) nhận một thông báo `listing_reported` (id báo cáo, id và tiêu đề tin, id và tên chủ trọ, mã lý do), ghi trong cùng giao dịch với báo cáo. **Không có người báo và không có ghi chú của người báo** trong thông báo. Lỗi (403, 404, 409, 400) không sinh thông báo, kể cả báo trùng. Báo lại sau khi admin đã đóng báo cáo cũ là báo cáo mới nên sinh thông báo mới. Admin nào đã tắt loại này thì không nhận, admin khác vẫn nhận; người báo vẫn 201. Phản hồi, mã trạng thái và lỗi không đổi.
+
 #### Báo cáo của tôi
 
 `GET /me/reports?page=&pageSize=&status=&listingId=` · cần quyền `report:read` (mặc định người tìm trọ và chủ trọ đều giữ)
@@ -2968,6 +2985,109 @@ Cần nhớ:
 - Không có giới hạn tần suất riêng và chưa có nhật ký ghi ai đã tải.
 - **Chưa có** xuất CSV, sheet doanh thu theo từng ngày, chọn `from` và `to` tự do cho file, doanh thu theo từng chủ trọ hay so với kỳ trước, xuất danh sách đơn (đã hoãn).
 
+### 6.46 Thông báo trong app (chủ trọ và admin)
+
+`GET /me/notifications` · cần quyền `notification:read`
+`GET /me/notifications/unread-count` · cần quyền `notification:read`
+`PATCH /me/notifications/:id/read` · cần quyền `notification:update`
+`POST /me/notifications/read-all` · cần quyền `notification:update`
+`GET /me/notification-preferences` · cần quyền `notification:read`
+`PATCH /me/notification-preferences` · cần quyền `notification:update`
+
+Chủ trọ và admin có một danh sách thông báo riêng, kèm số chưa đọc để FE hỏi lại định kỳ (cái chuông). Mỗi người bật hay tắt được từng loại. **Mỗi thông báo được ghi trong cùng giao dịch với sự kiện gây ra nó**, nên không bao giờ mất (backend sập giữa chừng thì sự kiện cũng không lưu) và không bao giờ thừa (bấm lặp hay gửi đồng thời vẫn một thông báo). Thông báo là **bản chụp lúc xảy ra**: đổi tên, xóa tin hay đóng báo cáo sau đó không đổi hay xóa thông báo nào.
+
+**Cả sáu loại đều sinh thông báo thật (từ 2026-12-01).** Mốc 1 nối `listing_hidden` và `order_paid`; mốc 2 nối bốn loại còn lại (`new_follower`, `new_review`, `new_listing_review`, `listing_reported`). Danh sách công tắc (`GET /me/notification-preferences`) trả đủ sáu từ mốc 1, nên FE dựng đủ sáu như cũ và không phải sửa gì khi mốc 2 bật.
+
+| `type` | Ai nhận | Khi nào | `title` | `body` | `target` | Đã có |
+|---|---|---|---|---|---|---|
+| `listing_hidden` | Chủ trọ của tin | Admin ẩn tin (`POST /moderation/listings/:id/hide` đổi đúng một dòng). Gỡ ẩn không sinh | Tin của bạn đã bị ẩn | Tin "{tiêu đề tin}" đã bị admin ẩn. Lý do: {lý do admin nhập} | `{ kind: 'listing', id }` (tin của chính chủ trọ) | Có |
+| `order_paid` | **Mỗi** admin | Một đơn thành `paid` ở `POST /orders/:id/pay` | Có chủ trọ vừa mua gói | {tên chủ trọ} đã thanh toán gói "{tên gói}" ({giá} đồng), đơn {mã đơn}. | `{ kind: 'order', id }` | Có |
+| `new_follower` | Chủ trọ được theo dõi | `POST /landlords/:id/follow` chèn một dòng theo dõi mới. Theo dõi lặp không sinh; bỏ theo dõi rồi theo dõi lại cũng không sinh thêm (mỗi người theo dõi tối đa **một** thông báo cho mỗi chủ trọ, mãi mãi) | Có người theo dõi mới | Một người tìm trọ vừa bắt đầu theo dõi bạn. | `null` | Có (mốc 2) |
+| `new_review` | Chủ trọ được đánh giá | `POST /landlords/:id/review` ghi đánh giá mới. Sửa đánh giá không sinh; xóa rồi viết lại không sinh thêm (tối đa một thông báo cho mỗi cặp người viết và chủ trọ) | Bạn có đánh giá mới | {tên người viết} đã đánh giá bạn {số sao} sao. | `{ kind: 'landlord', id }` (hồ sơ của chính chủ trọ) | Có (mốc 2) |
+| `new_listing_review` | Chủ trọ của tin | `POST /listings/:id/review` ghi đánh giá phòng mới. Tối đa một thông báo cho mỗi cặp (người viết, tin): cùng một người đánh giá hai phòng của một chủ trọ ra **hai** thông báo | Phòng của bạn có đánh giá mới | {tên người viết} đã đánh giá phòng "{tiêu đề tin}" {số sao} sao. | `{ kind: 'listing', id }` | Có (mốc 2) |
+| `listing_reported` | **Mỗi** admin | `POST /listings/:id/reports` ghi báo cáo mới. Báo trùng (409) không sinh; báo lại sau khi admin đã đóng báo cáo cũ là báo cáo mới nên **sinh thông báo mới** | Có tin bị báo cáo | Tin "{tiêu đề tin}" của {tên chủ trọ} bị báo cáo: {lý do}. | `{ kind: 'listing_report', id }` | Có (mốc 2) |
+
+Người nhận luôn do backend chọn theo bảng này, **không bao giờ lấy từ body hay query**, và **không có loại thông báo nào gửi cho người tìm trọ**. Tài khoản đang bị khóa vẫn được ghi (mở khóa xem lại); tài khoản đã bị xóa thì không. Không có admin nào thì không ghi gì và việc chính (thanh toán, báo cáo tin) vẫn thành công. Tên rỗng thì câu chữ dùng "Một người tìm trọ" cho người viết và "Một chủ trọ" cho chủ trọ.
+
+**Danh tính và nội dung không lộ qua thông báo.** `new_follower` không có tên hay id của người theo dõi (câu chữ luôn là "Một người tìm trọ vừa bắt đầu theo dõi bạn."). `listing_reported` không có người báo và không có ghi chú của người báo, chỉ có **mã lý do**; câu chữ dựng nhãn tiếng Việt từ mã: `false_info` là "thông tin hoặc ảnh sai sự thật", `scam` là "nghi lừa đảo", `unavailable` là "phòng đã cho thuê", `inappropriate` là "nội dung không phù hợp", `other` là "lý do khác". Hai loại đánh giá có tên người viết (vốn đã công khai ở danh sách đánh giá) và số sao, không có nhận xét và không có id người viết.
+
+**Bốn API cũ có thêm hành vi, phản hồi KHÔNG đổi** (từ mốc 2): theo dõi (6.32), viết đánh giá chủ trọ (6.40), viết đánh giá phòng (6.41) và gửi báo cáo tin (6.44) nay ghi dòng gốc và thông báo trong **một giao dịch ngắn**. Từng trường và mã trạng thái của bốn phản hồi giữ nguyên. Hệ quả duy nhất cho FE: nếu việc ghi thông báo lỗi thì cả sự kiện cũng không lưu và request trả lỗi 500 (không còn trường hợp "đã theo dõi nhưng chuông không báo").
+
+Quyền: mặc định chỉ `landlord` giữ `notification:read` và `notification:update`; `tenant` không giữ nên nhận 403 `PERMISSION_DENIED` ở cả sáu API; admin giữ qua `manage` trong code. Khách nhận 401. Ba API ghi cần đăng nhập còn mới (đọc lại tài khoản từ database): chủ trọ vừa bị khóa mà token còn hạn nhận 403 `ACCOUNT_LOCKED` ngay ở ba API ghi, còn ba API `GET` theo quyền trong token. Token cấp trước ngày triển khai chưa có khóa `notification:*`: chủ trọ và admin cần **refresh** (hoặc đăng nhập lại) mới dùng được, trước đó nhận 403. Admin chỉnh được hai khóa của `landlord` và `tenant` bằng API quyền có sẵn (6.14); người tìm trọ được cấp quyền gọi được nhưng chỉ thấy danh sách rỗng và công tắc rỗng.
+
+Cache: cả sáu API trả `Cache-Control: private, no-store`.
+
+#### Hình dạng một thông báo
+
+Phần tử của danh sách và kết quả của `PATCH .../:id/read`. Chữ do **backend dựng sẵn**: FE chỉ hiện và dùng `target` để chuyển trang. **Không có trường `data` thô**, không có `recipientId`, và không có email, số điện thoại, tên hay id người theo dõi hay người báo cáo.
+
+```json
+{
+  "id": "0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8e21",
+  "type": "listing_hidden",
+  "title": "Tin của bạn đã bị ẩn",
+  "body": "Tin \"Phòng 20m² gần ĐH Bách Khoa\" đã bị admin ẩn. Lý do: Ảnh không đúng thực tế.",
+  "target": { "kind": "listing", "id": "0192f1c2-7a4b-7c3e-9d1a-3b5f6a7c8d09" },
+  "isRead": false,
+  "readAt": null,
+  "createdAt": "2026-12-01T03:10:00.000Z"
+}
+```
+
+`target.kind` là một trong `listing`, `landlord`, `listing_report`, `order`, hoặc `target` là `null` (`new_follower` không có đích). **FE tự chọn trang theo `kind`**; backend không biết đường dẫn của FE. `target.id` có thể trỏ tới thứ đã bị xóa mềm (tin, đơn): FE xử lý 404 khi mở.
+
+#### Danh sách
+
+`GET /me/notifications?page=&pageSize=&unread=true`
+
+- `page` từ 1, `pageSize` từ 1 đến 50 (mặc định trang 1, 20 dòng), như mọi danh sách.
+- `unread` **chỉ nhận đúng giá trị `true`** (lọc chưa đọc). `unread=false`, `unread=1` hay giá trị lạ là 400 `VALIDATION_FAILED`: muốn tất cả thì bỏ tham số.
+- Tham số lạ là 400, kể cả `recipientId`: người nhận luôn là người trong token.
+- **200 OK**: `{ items, total, page, pageSize }`, **mới nhất trước** (cùng thời điểm thì xếp theo `id` giảm dần). `total` đếm đúng tập đã lọc, nên với `unread=true` thì bằng `count` của `unread-count`.
+
+#### Số chưa đọc (cái chuông)
+
+`GET /me/notifications/unread-count` · không tham số · **200 OK**: `{ "count": 3 }`. Là số chính xác (không cắt trần) và luôn bằng `total` của `GET /me/notifications?unread=true`. Hỏi lại **mỗi 30 giây** chỉ tốn 2 lần mỗi phút trên giới hạn 120, còn dư cho nhiều tab (mục 3).
+
+#### Đánh dấu đã đọc
+
+`PATCH /me/notifications/:id/read` · không có body · **200 OK**: thông báo với `isRead: true` và `readAt` là giờ của request. Gọi lại thì 200 với `readAt` **không đổi**. Đã đọc là trạng thái cuối: không có cách đánh dấu lại thành chưa đọc.
+
+Lỗi: 400 `INVALID_ID` (id không phải UUID) · 404 `NOTIFICATION_NOT_FOUND` (id không có, **hoặc là của người khác**: cùng một câu trả lời để không lộ sự tồn tại) · 403 `PERMISSION_DENIED` · 403 `ACCOUNT_LOCKED` · 401 · 429.
+
+`POST /me/notifications/read-all` · không có body · **200 OK**: `{ "updated": 5 }` là số thông báo vừa đổi từ chưa đọc sang đã đọc. Gọi lại trả `{ "updated": 0 }`. Thông báo sinh ra sau đó vẫn chưa đọc; thông báo của người khác không bị đụng. **Lưu ý: mã trạng thái là 200** (không phải 201 như các `POST` tạo mới khác).
+
+#### Công tắc từng loại
+
+`GET /me/notification-preferences` · **200 OK**: `{ "items": [{ "type", "label", "enabled" }] }` gồm đủ các loại áp dụng cho loại tài khoản của người gọi, **theo thứ tự cố định**, mặc định `enabled: true`:
+- Chủ trọ: `listing_hidden`, `new_follower`, `new_review`, `new_listing_review`.
+- Admin: `listing_reported`, `order_paid`.
+- Người tìm trọ được admin cấp quyền: `items: []`.
+
+`label` là nhãn tiếng Việt dựng sẵn để hiện thẳng ở màn hình công tắc ("Tin của tôi bị admin ẩn", "Có người theo dõi tôi", "Có đánh giá mới về tôi", "Có đánh giá mới về phòng của tôi", "Có tin bị báo cáo", "Có chủ trọ mua gói").
+
+`PATCH /me/notification-preferences` · body `{ "items": [{ "type": "new_follower", "enabled": false }] }` đổi **cả bộ trong một giao dịch** rồi trả **200** như `GET`. `items` có 1 đến 6 phần tử, mỗi `type` tối đa một lần, `enabled` phải là boolean thật (chuỗi `"false"` bị từ chối). Gửi lặp cùng giá trị là an toàn.
+
+| Lỗi | Khi nào |
+|---|---|
+| 400 `NOTIFICATION_TYPE_NOT_APPLICABLE` | Có một `type` hợp lệ nhưng không áp dụng cho loại tài khoản của người gọi (chủ trọ gửi `order_paid`, admin gửi `new_follower`, người tìm trọ được cấp quyền gửi loại nào). **Không phần tử nào đổi**, kể cả các phần tử hợp lệ đứng cùng bộ |
+| 400 `VALIDATION_FAILED` | `type` lạ, `type` trùng, mảng rỗng, quá 6 phần tử, `enabled` sai kiểu, thiếu `items`, trường lạ (`errors[].field` nêu rõ, ví dụ `items.0.enabled`). Cũng không đổi gì |
+| 403 `PERMISSION_DENIED`, 403 `ACCOUNT_LOCKED`, 401, 429 | Như mục trên |
+
+Cần nhớ về công tắc:
+- **Tắt một loại chỉ có hiệu lực về sau.** Sự kiện mới của loại đó không ghi dòng nào cho người đó (việc chính vẫn thành công, và admin khác chưa tắt vẫn nhận). **Bật lại không bù** những cái đã lỡ.
+- **Thông báo đã có trước lúc tắt vẫn ở danh sách** và vẫn tính vào số chưa đọc.
+- Công tắc tính **theo từng người**: một admin tắt `order_paid` thì admin kia vẫn nhận.
+
+#### Cần nhớ
+
+- **Chữ là chữ thô, FE phải escape.** `body` chứa nguyên văn tiêu đề tin, tên người và lý do admin nhập (ví dụ `<b>` hay `<script>`); backend không lọc HTML.
+- **Hỏi lại bằng REST, chưa có kênh đẩy** (không SSE, không WebSocket, không email): thông báo đến lúc người dùng không đăng nhập nằm chờ đến lần mở app kế tiếp.
+- **Không có API xóa thông báo**, không đánh dấu nhiều id một lần, không lọc theo `type`. Thông báo giữ mãi, bảng chỉ lớn lên.
+- **Không có thông báo cho sự kiện cũ**: sự kiện xảy ra trước ngày triển khai không sinh thông báo (không bù ngược).
+- Chưa có thông báo mẫu trong `npm run seed:demo`; khi demo, tạo thông báo bằng chính các hành động thật (admin ẩn một tin, chủ trọ thanh toán một đơn, người tìm trọ theo dõi một chủ trọ, viết đánh giá chủ trọ hay đánh giá phòng, báo cáo một tin).
+- Giới hạn: ba API đọc 120 lần mỗi phút, ba API ghi 60 lần mỗi phút, **mỗi API đếm riêng** theo người dùng (mục 3).
+
 ## 7. Luồng màn hình gợi ý
 
 ### Đăng ký
@@ -3135,6 +3255,15 @@ Mẹo khi demo:
 4. **Biết "mình đã báo tin này chưa" ngay lúc mở trang**: khi người xem đủ điều kiện hiện nút (mục 1), gọi `GET /me/reports?listingId=<id của tin>&status=open`; `total` lớn hơn 0 thì hiện sẵn "Đã báo cáo, đang chờ xử lý" thay vì nút.
 5. **Màn hình "Báo cáo của tôi"**: `GET /me/reports` (phân trang, mới nhất trước), mỗi dòng hiện tiêu đề tin (`listing.title`), nhãn lý do, ghi chú của mình, ngày gửi và nhãn trạng thái: `open` "Đang chờ xử lý", `resolved` "Đã xử lý", `dismissed` "Đã bác bỏ" (nhãn do FE đặt). Có thể lọc bằng `status`. **Không có ghi chú hay tên của admin** để hiện. Tin đã ẩn hay đã xóa vẫn có dòng ở đây: bấm vào tin thì xử lý 404 ("tin không còn hiển thị"). Admin không thấy màn hình này (API trả 403).
 
+### Cái chuông thông báo (chủ trọ và admin)
+
+1. **Chỉ hiện cái chuông khi** đã đăng nhập và `permissions` có `notification:read` (chủ trọ và admin có; người tìm trọ không, đừng gọi, API trả 403).
+2. **Số trên chuông**: gọi `GET /me/notifications/unread-count` khi vào app rồi **hỏi lại mỗi 30 giây** (tối đa 120 lần mỗi phút cho mỗi API, nên nhiều tab vẫn dư). Khi tab ẩn thì tạm dừng. Nhận 429 thì dừng theo cột "Bị chặn trong" (mục 3), không tự thử lại. Sau khi đổi token (refresh) mà vẫn 403 thì tài khoản chưa có khóa mới: đăng nhập lại.
+3. **Mở chuông** là một danh sách `GET /me/notifications` (phân trang, mới nhất trước); thêm tab "Chưa đọc" bằng `?unread=true`. Chấm hay in đậm dòng có `isRead: false`. Hiện `title` và `body` **đã escape** (chữ thô của người dùng).
+4. **Bấm một dòng**: gọi `PATCH /me/notifications/:id/read`, cập nhật dòng từ phản hồi, rồi chuyển trang theo `target.kind`: `listing` mở tin, `landlord` mở hồ sơ chủ trọ, `listing_report` mở báo cáo ở màn hình admin, `order` mở đơn ở màn hình admin; `target` là `null` thì không chuyển trang. **Chịu được `target` trỏ tới thứ đã bị xóa** (xử lý 404 bằng câu "không còn".) Cập nhật số trên chuông ở lần hỏi lại kế tiếp, hoặc trừ ngay một.
+5. **Nút "Đánh dấu tất cả đã đọc"**: `POST /me/notifications/read-all`, rồi đặt số chuông về 0.
+6. **Màn hình cài đặt thông báo**: `GET /me/notification-preferences` dựng công tắc từ `items` (dùng `label` và `enabled`, đúng thứ tự trả về); đổi một công tắc thì `PATCH` với phần tử đó (hoặc gửi cả bộ). Chỉ dựng công tắc cho các `type` mà API trả về: người tìm trọ được cấp quyền nhận danh sách rỗng. Nhắc người dùng rằng tắt chỉ có hiệu lực về sau.
+
 ### Hiển thị theo quyền
 
 Ẩn hoặc làm mờ nút khi thiếu quyền (dựa vào `permissions` của `/auth/me`), nhưng **backend vẫn là nơi kiểm cuối**: gặp 403 `PERMISSION_DENIED` thì báo không đủ quyền chứ đừng coi là lỗi hệ thống.
@@ -3247,7 +3376,7 @@ Mẹo khi demo:
 - **Kiểm duyệt tin** (từ 2026-10-20). Không duyệt trước khi tin hiện; admin xử lý sau khi đăng. Admin ẩn tin `visible` hoặc `hidden_by_owner` thành `hidden_by_admin`, và gỡ ẩn tin `hidden_by_admin` về `hidden_by_owner`; mỗi lần bắt buộc có lý do và ghi một dòng lịch sử trong cùng giao dịch (6.29). Admin ẩn đua với chủ trọ thì admin thắng. Admin không sửa hay xóa tin của người khác.
 - **Danh mục phường và tiện ích** do admin quản lý (6.30). Xóa chỉ được khi không nhà trọ nào dùng, kể cả nhà trọ đã xóa mềm. Đổi tên phường làm tìm kiếm theo tên mới có hiệu lực ngay.
 - **Lượt xem** tính một lần cho mỗi người xem trong 30 phút, chủ tin không tính (6.20).
-- **Theo dõi chủ trọ** (6.32): chỉ người tìm trọ, mỗi cặp một lần, gọi lại an toàn, admin và chủ trọ mặc định không theo dõi được. Các con số trên hồ sơ (6.31) tính lúc đọc nên luôn khớp với dữ liệu thật; theo dõi chỉ làm tăng một con số, chưa có thông báo hay danh sách.
+- **Theo dõi chủ trọ** (6.32): chỉ người tìm trọ, mỗi cặp một lần, gọi lại an toàn, admin và chủ trọ mặc định không theo dõi được. Các con số trên hồ sơ (6.31) tính lúc đọc nên luôn khớp với dữ liệu thật; theo dõi làm tăng một con số và báo chủ trọ một thông báo `new_follower` ẩn danh (6.46), chưa có danh sách.
 - **Lưu tin yêu thích** (6.33): chỉ người tìm trọ, mỗi cặp (người dùng, tin) một lần, gọi lại an toàn, không giới hạn số tin, chỉ lưu được tin đang hiện công khai, bỏ lưu không kiểm tin. Danh sách đã lưu dùng đúng luật hiển thị công khai của 6.19 nên luôn khớp với những gì khách mở được; dòng lưu không bị xóa khi tin biến, nên tin hiện lại là quay về. Admin và chủ trọ mặc định không lưu được.
 - **Chat** (từ 2026-11-05, 6.39). Mỗi cặp (tin, người nhắn) một cuộc trò chuyện; chủ trọ của cuộc trò chuyện chép từ tin lúc mở. Chỉ người có `conversation:create` (mặc định người tìm trọ) mở được, và chỉ với tin đang hiện công khai; sau đó cuộc trò chuyện sống tiếp dù tin ẩn hay hết hạn mức, miễn tài khoản hai bên còn hoạt động. Hai bên đọc và gửi được, người ngoài (kể cả admin) thì không. Tin nhắn chỉ có chữ, 1 đến 1000 ký tự, không sửa, không xóa, đánh số `seq` liên tiếp theo từng cuộc trò chuyện; thứ tự hiển thị theo `seq`. Số tin chưa đọc là phép trừ theo mốc đã đọc của từng bên: gửi tin dời mốc của chính người gửi, `POST /conversations/:id/read` dời mốc của người gọi (không bao giờ lùi, không vượt tin cuối), mọi `GET` không đổi mốc. Không có kênh đẩy, FE hỏi lại; không có email thông báo.
 - **Đánh giá chủ trọ** (từ 2026-11-07, 6.40). Mỗi cặp (người viết, chủ trọ) tối đa một đánh giá: số sao nguyên từ 1 đến 5, nhận xét tùy chọn 1 đến 1000 ký tự. Chỉ người có `review:create` (mặc định người tìm trọ) viết được, và chỉ khi chủ trọ **đã gửi ít nhất một tin** trong một cuộc trò chuyện với họ (kiểm lúc viết, không kiểm lại khi sửa hay xóa). Người viết sửa và xóa của mình; admin ẩn và gỡ ẩn kèm lý do, mỗi lần một dòng nhật ký. Đánh giá bị ẩn không sửa được, chỉ xóa được. `reviewCount` và `ratingAverage` của hồ sơ tính lúc đọc từ đúng tập mà danh sách công khai trả (đánh giá đang hiện của người viết đang hoạt động), nên khóa người viết, ẩn hay xóa đánh giá đổi số ngay. Admin và chủ trọ mặc định không viết đánh giá.
@@ -3284,9 +3413,10 @@ Mẹo khi demo:
 - **`isPublic` và `GET /me/membership` chỉ nhìn tin và hạn mức**, không nhìn tài khoản đã bị khóa hay nhà trọ đã xóa: `isPublic` là `true` nghĩa là tin nằm trong hạn mức, còn khóa tài khoản chặn tin ở API công khai theo luật ở mục 8. Chủ trọ vừa bị khóa chỉ còn gọi được trong tối đa 15 phút (token còn hạn). Đừng tự tính hạn dùng thử hay hạn mức ở FE, luôn lấy từ `GET /me/membership`.
 - **Chủ trọ đăng ký trước 2026-10-16** nhận hạn dùng thử bằng thời điểm chạy migration cộng 30 ngày (không phải thời điểm họ đăng ký).
 - **Chat** (6.39) **không có kênh đẩy**: FE hỏi lại vài giây một lần, mỗi người đang mở trang tốn vài request mỗi phút, và bộ đếm giới hạn (120 lần mỗi phút cho mỗi API đọc) nằm trong bộ nhớ nên mất khi backend khởi động lại. **Không có email hay thông báo**: chủ trọ chỉ biết có tin khi mở trang. Đếm chưa đọc chỉ là phép trừ theo mốc: gửi tin dời mốc đã đọc của chính người gửi tới tin cuối, nên một tin của bên kia chưa kịp xem sẽ được tính là đã đọc nếu mình gửi tin từ một tab khác; chưa có "đã xem" cho bên kia. **Không sửa, không xóa, không báo cáo, không chặn người**; một tin xấu ở lại mãi, admin không xem được cuộc trò chuyện để điều tra, chỉ khóa được tài khoản. Cuộc trò chuyện sống tiếp dù tin bị admin ẩn vì vi phạm, cho tới khi tài khoản chủ trọ bị khóa. Nội dung là chữ thô: FE phải escape. Tin nhắn lưu mãi, chưa có chính sách giữ hay xóa. Một người hỏi ba tin của cùng một chủ trọ ra ba cuộc trò chuyện riêng. Không chống gửi trùng khi bấm đúp (mỗi lần gửi là một tin): FE khóa nút trong lúc gửi.
-- **Đánh giá chủ trọ** (6.40): chat chỉ là bằng chứng đã liên hệ, **không phải đã ở trọ**. Một chủ trọ có thể tự lập tài khoản người tìm trọ, nhắn cho chính mình, tự trả lời rồi chấm 5 sao (số điện thoại chỉ bắt buộc duy nhất với tài khoản chủ trọ); chưa có biện pháp chống, nên điểm trung bình chưa phải số tin cậy tuyệt đối. Chưa có số đánh giá tối thiểu trước khi hiện điểm, nên một đánh giá duy nhất là cả điểm trung bình (FE hiện kèm `reviewCount`). **Tên người viết hiện công khai** cạnh nhận xét (không có lựa chọn ẩn danh), có thể bị trả đũa. Xóa là xóa hẳn dòng: người viết xóa một đánh giá đang bị ẩn thì admin mất luôn nội dung (nhật ký chỉ còn lý do). Đánh giá đang bị ẩn không sửa được nên muốn sửa lỗi chỉ có cách xóa rồi viết lại. Chủ trọ bị khóa thì người viết cũng chưa xóa được đánh giá của mình cho tới khi mở khóa. Nhận xét là chữ thô: FE phải escape. **Chưa có**: chủ trọ trả lời đánh giá, nút báo cáo đánh giá, phân bố số sao, lọc hay sắp theo sao, ảnh trong đánh giá, bình chọn "hữu ích", đánh giá riêng cho từng nhà trọ, tìm theo chữ trong nhận xét cho admin, thông báo khi có đánh giá mới (cần việc nền). Đo thật trên 50 nghìn đánh giá giả lập, một chủ trọ có 5 nghìn: trang đầu của danh sách 0,06 mili giây, trang cuối 3,6 mili giây, đếm 2,3 mili giây, hai con số của hồ sơ 2,1 mili giây (trung vị); không chỉnh vì là bản demo.
+- **Đánh giá chủ trọ** (6.40): chat chỉ là bằng chứng đã liên hệ, **không phải đã ở trọ**. Một chủ trọ có thể tự lập tài khoản người tìm trọ, nhắn cho chính mình, tự trả lời rồi chấm 5 sao (số điện thoại chỉ bắt buộc duy nhất với tài khoản chủ trọ); chưa có biện pháp chống, nên điểm trung bình chưa phải số tin cậy tuyệt đối. Chưa có số đánh giá tối thiểu trước khi hiện điểm, nên một đánh giá duy nhất là cả điểm trung bình (FE hiện kèm `reviewCount`). **Tên người viết hiện công khai** cạnh nhận xét (không có lựa chọn ẩn danh), có thể bị trả đũa. Xóa là xóa hẳn dòng: người viết xóa một đánh giá đang bị ẩn thì admin mất luôn nội dung (nhật ký chỉ còn lý do). Đánh giá đang bị ẩn không sửa được nên muốn sửa lỗi chỉ có cách xóa rồi viết lại. Chủ trọ bị khóa thì người viết cũng chưa xóa được đánh giá của mình cho tới khi mở khóa. Nhận xét là chữ thô: FE phải escape. **Chưa có**: chủ trọ trả lời đánh giá, nút báo cáo đánh giá, phân bố số sao, lọc hay sắp theo sao, ảnh trong đánh giá, bình chọn "hữu ích", đánh giá riêng cho từng nhà trọ, tìm theo chữ trong nhận xét cho admin, thông báo cho người viết khi đánh giá của họ bị ẩn (thông báo "có đánh giá mới" cho chủ trọ đã có từ 2026-12-01, mục 6.46). Đo thật trên 50 nghìn đánh giá giả lập, một chủ trọ có 5 nghìn: trang đầu của danh sách 0,06 mili giây, trang cuối 3,6 mili giây, đếm 2,3 mili giây, hai con số của hồ sơ 2,1 mili giây (trung vị); không chỉnh vì là bản demo.
 - **Đánh giá từng phòng** (6.41): cũng chỉ dựa vào chat nên chỉ là bằng chứng đã liên hệ về tin đó, không phải đã ở phòng đó; một chủ trọ có thể tự lập tài khoản người tìm trọ, nhắn về chính tin của mình, tự trả lời rồi chấm 5 sao, chưa có biện pháp chống. Chưa có số đánh giá tối thiểu trước khi hiện điểm. **Tin là đơn vị được đánh giá**: chủ trọ đăng lại cùng một căn phòng thành tin mới thì đánh giá cũ ở lại với tin cũ và tin mới bắt đầu từ 0. **Điểm phòng chỉ có ở chi tiết tin**: bốn danh sách thẻ tin chưa có sao. Tin không hiện công khai thì người viết cũng không đọc, sửa hay xóa được đánh giá của mình cho tới khi tin hiện lại. Dùng chung khóa quyền `review:*` với đánh giá chủ trọ nên không bật tắt riêng được. Tên người viết hiện công khai, nội dung là chữ thô (FE escape).
-- **Báo cáo tin** (6.44): không có thông báo cho ai cả (admin phải mở màn hình mới biết; người báo phải gọi lại `GET /me/reports` mới biết báo cáo đã đóng chưa; chủ trọ không biết tin mình bị báo), nên tin vi phạm vẫn hiện nếu admin không xem. Không lưu bản chụp nội dung tin lúc bị báo: chủ trọ sửa tin sau khi bị báo thì admin chỉ thấy bản hiện tại, và `listing.updatedAt` cũng đổi khi tin bị ẩn hay gỡ ẩn nên chỉ là tín hiệu thô. Báo cáo và việc ẩn tin là hai thao tác riêng, admin có thể ẩn mà quên đóng hoặc ngược lại; một tin có N báo cáo thì đóng N lần, chưa có đóng hàng loạt. Chủ trọ cũng báo cáo được, nên một chủ trọ có thể báo tin của đối thủ: chỉ có giới hạn 10 lần mỗi giờ, báo cáo đã bác bỏ vẫn cho báo lại, chưa có điểm uy tín của người báo (admin có bộ lọc `reporterId` để nhận ra người báo bừa). Người báo không rút lại hay sửa được báo cáo `open`; báo cáo mà admin không đóng giữ cặp (người, tin) ở 409 cho tới khi đóng. Sau khi admin ẩn tin, ảnh của tin không còn xem được ở `/media/public` nên màn hình báo cáo chỉ còn tiêu đề và mô tả. Lọc `listingId` trên mọi trạng thái không có chỉ mục riêng, và danh sách admin đọc thêm ba lần (số đếm, lý do ẩn, kết quả đóng): chấp nhận ở bản demo. `note` và ghi chú của admin là chữ thô, backend không lọc HTML hay liên kết. Token cấp trước ngày triển khai chưa có khóa `report:*` cho tới lần refresh kế tiếp. **Chưa có**: bản chụp nội dung tin, thông báo, rút lại báo cáo, đóng hàng loạt, tự ẩn tin khi đủ N người báo, báo cáo đánh giá, tin nhắn hay người dùng, điểm uy tín của người báo, tham số `sort`.
+- **Báo cáo tin** (6.44): từ 2026-12-01 mỗi báo cáo mới báo mọi admin bằng thông báo `listing_reported` (6.46), nhưng người báo vẫn phải gọi lại `GET /me/reports` mới biết báo cáo đã đóng chưa, và chủ trọ không biết tin mình bị báo, nên tin vi phạm vẫn hiện nếu admin không xem chuông. Không lưu bản chụp nội dung tin lúc bị báo: chủ trọ sửa tin sau khi bị báo thì admin chỉ thấy bản hiện tại, và `listing.updatedAt` cũng đổi khi tin bị ẩn hay gỡ ẩn nên chỉ là tín hiệu thô. Báo cáo và việc ẩn tin là hai thao tác riêng, admin có thể ẩn mà quên đóng hoặc ngược lại; một tin có N báo cáo thì đóng N lần, chưa có đóng hàng loạt. Chủ trọ cũng báo cáo được, nên một chủ trọ có thể báo tin của đối thủ: chỉ có giới hạn 10 lần mỗi giờ, báo cáo đã bác bỏ vẫn cho báo lại, chưa có điểm uy tín của người báo (admin có bộ lọc `reporterId` để nhận ra người báo bừa). Người báo không rút lại hay sửa được báo cáo `open`; báo cáo mà admin không đóng giữ cặp (người, tin) ở 409 cho tới khi đóng. Sau khi admin ẩn tin, ảnh của tin không còn xem được ở `/media/public` nên màn hình báo cáo chỉ còn tiêu đề và mô tả. Lọc `listingId` trên mọi trạng thái không có chỉ mục riêng, và danh sách admin đọc thêm ba lần (số đếm, lý do ẩn, kết quả đóng): chấp nhận ở bản demo. `note` và ghi chú của admin là chữ thô, backend không lọc HTML hay liên kết. Token cấp trước ngày triển khai chưa có khóa `report:*` cho tới lần refresh kế tiếp. **Chưa có**: bản chụp nội dung tin, thông báo cho người báo và chủ trọ, rút lại báo cáo, đóng hàng loạt, tự ẩn tin khi đủ N người báo, báo cáo đánh giá, tin nhắn hay người dùng, điểm uy tín của người báo, tham số `sort`.
+- **Thông báo trong app** (6.46) **không có kênh đẩy và không có email**: FE hỏi lại số chưa đọc (mỗi người đang mở app tốn vài request mỗi phút), và bộ đếm giới hạn (120 lần mỗi phút cho mỗi API đọc, 60 cho mỗi API ghi) nằm trong bộ nhớ nên mất khi backend khởi động lại. Cả sáu loại đã sinh thông báo thật (mốc 2 nối bốn loại cuối). Mỗi người theo dõi hay người viết đánh giá chỉ báo chủ trọ **một lần** cho mỗi chủ trọ (hay mỗi phòng) mãi mãi, nên người theo dõi lại sau khi bỏ, hay người xóa rồi viết lại đánh giá, không làm chủ trọ biết lần nữa. Không có API xóa thông báo, không lọc theo loại, không đánh dấu nhiều id một lần, không dọn thông báo cũ (bảng chỉ lớn lên). Thông báo là bản chụp: không bị thu hồi khi nguồn đổi (ví dụ chủ trọ vẫn thấy "tin đã bị ẩn" sau khi tin được gỡ ẩn). Mỗi báo cáo hay đơn `paid` ghi một dòng cho **từng** admin: vài admin thì không đáng kể, hàng nghìn admin thì cần thiết kế lại. Tắt một loại không bù thông báo đã lỡ khi bật lại, và sự kiện trước ngày triển khai không có thông báo. Chữ trong thông báo là chữ thô, FE phải escape. Chủ trọ cũng chưa được báo khi tin của họ bị báo cáo, khi được gỡ ẩn hay khi đánh giá về họ bị ẩn (đã hoãn). Không đo thời gian riêng ở mốc 1 (chấp nhận ở bản demo). Mốc 2 đổi bốn API từ một câu SQL thành giao dịch ngắn: mỗi lần theo dõi, viết đánh giá hay báo cáo thêm một vòng đi về database (chấp nhận).
 - **Chưa có kháng nghị** khi bị ẩn tin: chủ trọ sửa tin xong vẫn phải liên hệ admin ngoài hệ thống.
 - **Lịch sử kiểm duyệt chưa có API đọc.** Mỗi lần ẩn hoặc gỡ ẩn tin ghi một dòng vào bảng `moderation_logs`, nhưng ra ngoài chỉ có `moderationReason` (lý do ẩn gần nhất) trong API tin. Lý do gỡ ẩn và các lần ẩn cũ chỉ xem được trong cơ sở dữ liệu.
 - **Đổi tên phường dựng lại từ khóa từng tin một** trong một giao dịch, nên phường có hàng chục nghìn tin sẽ đổi tên chậm. Một tin đang được đăng đúng lúc phường đổi tên có thể mang tên phường cũ trong từ khóa tìm kiếm cho tới lần sửa tin kế tiếp (hiển thị `fullAddress` vẫn đúng vì ghép lúc đọc). Chấp nhận ở bản demo.
@@ -3297,7 +3427,7 @@ Mẹo khi demo:
 - **Tìm kiếm** chỉ khớp theo từng từ (không sửa lỗi chính tả, không tìm gần đúng). Từ ngắn dưới 3 ký tự vẫn tìm được nhưng chậm hơn khi có hàng chục nghìn tin.
 - **Số tổng `total` của danh sách** là một phép đếm riêng nên chậm dần khi có hàng chục nghìn tin. Đo thật trên 60 nghìn tin giả lập: phép đếm và các trang sâu mất từ vài trăm mili giây đến vài giây tùy cách tin phân bố giữa các chủ trọ, trong khi dưới vài nghìn tin thì không thấy. Chấp nhận ở bản demo; không phải bản chạy thật.
 - **Số người theo dõi có thể bị tăng ảo** bằng nhiều tài khoản người tìm trọ giả: chỉ có giới hạn đăng ký 10 lần mỗi giờ theo IP và việc admin khóa tài khoản chặn lại, không có chống gian lận nào khác.
-- **Theo dõi chỉ là một con số**: không thông báo cho người theo dõi, không danh sách "đang theo dõi", chủ trọ không xem được ai theo dõi mình. Tất cả đã hoãn.
+- **Theo dõi chỉ là một con số và một thông báo ẩn danh**: chủ trọ được báo "có người theo dõi mới" nhưng không biết ai (6.46), không có thông báo cho người theo dõi, không danh sách "đang theo dõi", chủ trọ không xem được ai theo dõi mình. Phần còn lại đã hoãn.
 - **Danh sách tin trên hồ sơ chủ trọ** (6.36) chỉ có phân trang, xếp mới đăng trước: chưa có sắp xếp theo giá, lọc theo phường hay theo nhà trọ, và chưa nhúng trang đầu vào chính hồ sơ (FE gọi hai API). Mỗi phần tử vẫn mang `landlord` giống nhau. Mỗi lần mở chạy hai câu đếm và lấy trang qua luật xếp hạng; đo thật ở 60 nghìn tin giả lập cho chủ trọ có 300 tin thì khoảng 12 mili giây (chủ trọ có 20 tin thì dưới 1 mili giây), nhanh hơn nhiều so với `GET /listings` toàn hệ thống nhờ thu hẹp theo chủ trọ. Chấp nhận ở bản demo.
 - **Tin biến khỏi danh sách đã lưu mà không báo gì**: không có số tin đang bị ẩn, không thông báo, và FE không thấy được tin bị ẩn trong danh sách đã lưu để bỏ lưu (chỉ bỏ lưu được nếu còn giữ id). Không giới hạn số tin được lưu, nên người lưu hàng nghìn tin sẽ thấy trang cuối và `total` chậm hơn. Đo thật trên 60 nghìn tin giả lập: người lưu 200 tin mất vài mili giây, người lưu 5 nghìn tin mất khoảng 50 mili giây ở trang cuối và ở phép đếm. Chấp nhận ở bản demo.
 - **`GET /listings` không cache chung được nữa** (từ 2026-10-21): vì có `isFavorite` theo người xem nên phản hồi là `Cache-Control: private, no-store`. Proxy hay CDN không cache chung danh sách công khai.
@@ -3321,13 +3451,33 @@ Tính đến 2026-10-22 **không còn tính năng nào đã lên kế hoạch m�
 
 **Một ngoại lệ nhỏ (2026-10-21):** admin đã có hai API đọc để kiểm tra tiền của thanh toán thử: danh sách đơn của mọi chủ trọ (mục 6.37) và thống kê doanh thu theo gói, theo ngày hoặc tháng (mục 6.38). Đó chỉ là dữ liệu thô: **vẫn không có** dashboard dựng sẵn, biểu đồ, báo cáo thu chi; FE tự vẽ nếu cần. Từ 2026-11-30 admin còn tải được một file Excel doanh thu theo gói (mục 6.45); xuất CSV và xuất danh sách đơn vẫn chưa có. (Thống kê cho chủ trọ đã quay lại kế hoạch ngày 2026-11-16 và có ở mục 6.42.)
 
-**Về danh sách quyền ở mục 5:** từ 2026-10-12 danh mục quyền chỉ gồm các module của MVP (nay là 17, mục 5), khớp với các tính năng ở bảng trên. Các module thuộc phần đã bỏ đã được gỡ khỏi backend (xem nhật ký 2026-10-12).
+**Về danh sách quyền ở mục 5:** từ 2026-10-12 danh mục quyền chỉ gồm các module của MVP (nay là 18, mục 5), khớp với các tính năng ở bảng trên. Các module thuộc phần đã bỏ đã được gỡ khỏi backend (xem nhật ký 2026-10-12).
 
 ---
 
 ## 11. Nhật ký thay đổi
 
 Mới nhất ở trên cùng. Mục nào **phá vỡ** cách FE đang gọi sẽ ghi rõ "ĐỔI KHÁC VỚI TRƯỚC".
+
+### 2026-12-01 · Thông báo trong app: bốn loại còn lại, theo dõi, đánh giá chủ trọ, đánh giá phòng và báo cáo tin (hàng 31, spec 0021, mốc 2; chưa gồm thông báo mẫu trong `seed:demo`)
+
+- **Không có API mới.** Sáu API của mục 6.46 giữ nguyên hình dạng; từ nay **cả sáu loại** thông báo đều có sự kiện thật. Mốc 1 chỉ nối `listing_hidden` và `order_paid`.
+- **Bốn loại mới sinh thông báo**: `new_follower` (chủ trọ được báo khi có người theo dõi mới, ẩn danh), `new_review` (chủ trọ được báo khi có đánh giá chủ trọ mới), `new_listing_review` (chủ trọ của tin được báo khi có đánh giá phòng mới) và `listing_reported` (**mỗi** admin chưa bị xóa tài khoản, kể cả admin đang bị khóa, được báo khi một tin bị báo cáo). Mỗi thông báo ghi **trong cùng giao dịch** với sự kiện.
+- **Bốn API cũ có thêm hành vi, phản hồi KHÔNG đổi**: `POST /landlords/:id/follow` (6.32), `POST /landlords/:id/review` (6.40), `POST /listings/:id/review` (6.41) và `POST /listings/:id/reports` (6.44). Từng trường, mã trạng thái và mã lỗi giữ nguyên. Trước đây mỗi API ghi bằng một câu SQL, nay là một giao dịch ngắn gồm dòng gốc và thông báo; việc ghi thông báo lỗi thì cả sự kiện cũng không lưu và request trả 500.
+- **Không thừa, không lộ**: mỗi người theo dõi tối đa một thông báo cho mỗi chủ trọ, mỗi người viết tối đa một thông báo cho mỗi chủ trọ (hay mỗi phòng), mãi mãi (theo dõi lại, xóa rồi viết lại, bấm đúp hay 20 lần đồng thời đều không thêm). Báo lại sau khi admin đã đóng báo cáo cũ thì có thông báo mới. Thông báo theo dõi không có tên hay id người theo dõi; thông báo báo cáo không có người báo và ghi chú của người báo (chỉ mã lý do); thông báo đánh giá không có nhận xét.
+- **Công tắc có hiệu lực thật**: người nhận đã tắt loại nào thì sự kiện loại đó không ghi dòng cho họ (admin khác vẫn nhận), và việc chính vẫn thành công. Bật lại không bù cái đã lỡ.
+- **Cần làm từ phía FE**: không phải sửa gì ở danh sách, tab chưa đọc và màn công tắc (đã dựng đủ sáu loại từ mốc 1). Chuông của admin giờ nhận `listing_report`: dùng `target.id` mở `GET /moderation/listing-reports/:id` (6.44). Chuông của chủ trọ giờ nhận `target.kind` là `landlord` (hồ sơ của chính họ) và `listing`; `new_follower` có `target` là `null` (không chuyển trang).
+- **Cần làm từ phía backend dev**: **không có migration mới** (hai bảng đã có từ mốc 1). `npm run seed:demo -- --reset` **vẫn sẽ hỏng** nếu tài khoản demo đã có thông báo hay công tắc, vì bước dọn và thông báo mẫu của `seed:demo` chưa được làm (chưa được đồng ý chạm `src/database/seed-demo.ts`); nay dễ gặp hơn vì theo dõi, đánh giá hay báo cáo lên tài khoản demo đều sinh thông báo.
+
+### 2026-12-01 · Thông báo trong app: cái chuông, danh sách, đánh dấu đã đọc, công tắc; admin ẩn tin báo chủ trọ, thanh toán báo admin (hàng 31, spec 0021, mốc 1 trong hai mốc)
+
+- **Sáu API mới** (mục 6.46), tất cả dưới `/me/`: `GET /me/notifications` (phân trang, `unread=true` để lọc chưa đọc), `GET /me/notifications/unread-count`, `PATCH /me/notifications/:id/read`, `POST /me/notifications/read-all` (trả **200**), `GET` và `PATCH /me/notification-preferences`. Chỉ đọc và đổi thông báo của chính người gọi, kể cả admin. Cả sáu trả `Cache-Control: private, no-store`.
+- **Hai loại thông báo thật** từ mốc này: `listing_hidden` (chủ trọ được báo khi admin ẩn tin, kèm tiêu đề tin và lý do) và `order_paid` (mọi admin được báo khi một đơn thành `paid`). Mỗi thông báo ghi **trong cùng giao dịch** với sự kiện. Bốn loại còn lại (`new_follower`, `new_review`, `new_listing_review`, `listing_reported`) có trong danh sách công tắc nhưng **chưa sinh thông báo nào**, mốc 2 mới nối.
+- **Quyền mới** `notification:read` và `notification:update` (module `notification`, danh mục thành 18 module). Mặc định chỉ `landlord` giữ cả hai; `tenant` không giữ nên người tìm trọ nhận 403; admin giữ qua `manage` trong code. Hai mã lỗi mới: `NOTIFICATION_NOT_FOUND` (404) và `NOTIFICATION_TYPE_NOT_APPLICABLE` (400). Hai nhóm giới hạn mới: ba API đọc 120 lần mỗi phút, ba API ghi 60 lần mỗi phút, mỗi API đếm riêng theo người dùng.
+- **Hai API cũ có thêm hành vi, phản hồi KHÔNG đổi**: `POST /moderation/listings/:id/hide` (mục 6.29) và `POST /orders/:id/pay` (mục 6.27) ghi thông báo trong giao dịch có sẵn. Từng trường và mã trạng thái của hai phản hồi giữ nguyên.
+- **Sửa một lỗi tiềm ẩn khi nối**: lúc đo, việc admin ẩn tin đúng lúc chủ trọ hiện cùng tin gây deadlock ở 40 trên 40 vòng thử (21 lần `hide` trả 500) vì hai bên khóa dòng chủ trọ và dòng tin theo thứ tự ngược nhau. `hide` nay khóa dòng chủ trọ trước khi đổi tin, như `show` và `create`; đo lại 50 vòng đua không còn lỗi hay deadlock nào, và admin vẫn luôn thắng. Hệ quả duy nhất: `hide` có thể phải chờ ngắn nếu chủ trọ đang đăng hay hiện tin đúng lúc đó.
+- **Cần làm từ phía FE**: dựng cái chuông hỏi `GET /me/notifications/unread-count` mỗi 30 giây; danh sách, tab "Chưa đọc", chuyển trang theo `target.kind`, màn hình công tắc dùng `label` và `enabled`; **escape `title` và `body`** (chữ thô); chịu được `target` trỏ tới thứ đã bị xóa; **chủ trọ và admin phải refresh token (hoặc đăng nhập lại)** mới có khóa `notification:*`, trước đó nhận 403; người tìm trọ không gọi các API này. Chưa có kênh đẩy hay email.
+- **Cần làm từ phía backend dev**: chạy `npm run migration:deploy` trên database của bạn (một migration: hai bảng, các ràng buộc và quyền mặc định cho chủ trọ). **`npm run seed:demo -- --reset` sẽ hỏng** nếu tài khoản demo đã có thông báo hay công tắc, cho tới mốc 2 (bước dọn của chúng nằm ở mốc 2); mốc 1 chưa có thông báo mẫu trong `seed:demo`.
 
 ### 2026-11-30 · File Excel doanh thu: font Times New Roman cỡ 13 và khung đen quanh bảng (không đổi API)
 
@@ -3989,6 +4139,19 @@ Admin gọi hai API này luôn nhận 403 `PERMISSION_DENIED` dù có quyền. B
 | `POST /listings/:id/reports` | `report:create`, đọc lại DB | 10 mỗi giờ | 201 | 6.44 |
 | `GET /me/reports` | `report:read` | 300 mỗi phút theo IP | 200 | 6.44 |
 
+### A.13 Thông báo trong app (chủ trọ và admin)
+
+Người tìm trọ gọi cả sáu API nhận 403 `PERMISSION_DENIED`. Mọi API chỉ đọc và đổi thông báo của **chính người gọi**, kể cả admin. Giới hạn tính theo người dùng đang đăng nhập và **mỗi API đếm riêng**. Cả sáu API trả `Cache-Control: private, no-store`.
+
+| API | Cần | Giới hạn | OK | Mục |
+|---|---|---|---|---|
+| `GET /me/notifications?page=&pageSize=&unread=true` | `notification:read` | 120 mỗi phút | 200 | 6.46 |
+| `GET /me/notifications/unread-count` | `notification:read` | 120 mỗi phút | 200 | 6.46 |
+| `PATCH /me/notifications/:id/read` | `notification:update`, đọc lại DB | 60 mỗi phút | 200 | 6.46 |
+| `POST /me/notifications/read-all` | `notification:update`, đọc lại DB | 60 mỗi phút | **200** (không phải 201) | 6.46 |
+| `GET /me/notification-preferences` | `notification:read` | 120 mỗi phút | 200 | 6.46 |
+| `PATCH /me/notification-preferences` | `notification:update`, đọc lại DB | 60 mỗi phút | 200 | 6.46 |
+
 ---
 
 ## Phụ lục B. Kiểu TypeScript của phản hồi
@@ -4189,6 +4352,21 @@ interface AdminListingReport { // GET /moderation/listing-reports (phần tử) 
   openReportCount: number; // số báo cáo open của chính tin này, của mọi người báo
   resolution: { reason: string; resolvedBy: { id: Uuid; name: string | null }; resolvedAt: IsoDateTime } | null; // null khi còn open
   createdAt: IsoDateTime; updatedAt: IsoDateTime; // updatedAt là lúc admin đóng khi đã đóng
+}
+
+// ---------- Thông báo trong app (6.46) ----------
+type NotificationType = 'listing_hidden' | 'new_follower' | 'new_review' | 'new_listing_review' | 'listing_reported' | 'order_paid';
+type NotificationTargetKind = 'listing' | 'landlord' | 'listing_report' | 'order';
+interface AppNotification { // phần tử của GET /me/notifications (Page<AppNotification>) và kết quả của PATCH /me/notifications/:id/read; không có data thô, recipientId hay danh tính người theo dõi, người báo
+  id: Uuid; type: NotificationType;
+  title: string; body: string; // dựng sẵn ở backend; body chứa chữ thô người dùng nhập, FE phải escape
+  target: { kind: NotificationTargetKind; id: Uuid } | null; // new_follower luôn null; có thể trỏ tới thứ đã bị xóa mềm
+  isRead: boolean; readAt: IsoDateTime | null; createdAt: IsoDateTime;
+}
+interface UnreadCount { count: number } // GET /me/notifications/unread-count
+interface MarkAllReadResult { updated: number } // POST /me/notifications/read-all
+interface NotificationPreferences { // GET và PATCH /me/notification-preferences
+  items: { type: NotificationType; label: string; enabled: boolean }[]; // chủ trọ 4 loại, admin 2 loại, người tìm trọ được cấp quyền: []
 }
 
 // ---------- Dùng thử, gói, đơn ----------
@@ -4403,6 +4581,9 @@ Dùng để dựng kiểm tra ở FE cho khớp backend, **nhằm báo lỗi s�
 | `GET /moderation/listing-reports` | `page`, `pageSize` như mục chung; `status` (`open`, `resolved` hoặc `dismissed`), `reason` (một trong năm mã), `listingId` (UUID), `reporterId` (UUID), tùy chọn; không nhận tham số khác |
 | `:id` của `GET /moderation/listing-reports/:id`, `resolve`, `dismiss` | Id của báo cáo (UUID), 400 `INVALID_ID` nếu không phải UUID |
 | `reason` (`resolve`, `dismiss`) | Ghi chú của admin, bắt buộc, 1 đến 500 ký tự sau khi cắt (cùng luật với `reason` của kiểm duyệt tin và đánh giá) |
+| `GET /me/notifications` | `page`, `pageSize` như mục chung; `unread` tùy chọn và **chỉ nhận đúng `true`** (`false`, `1`, `TRUE`, rỗng là 400); không nhận tham số khác (kể cả `recipientId`, `type`): người nhận luôn là người trong token |
+| `:id` của `PATCH /me/notifications/:id/read` | UUID; không phải UUID là 400 `INVALID_ID`; id không có hoặc của người khác là 404 `NOTIFICATION_NOT_FOUND` |
+| `items` của `PATCH /me/notification-preferences` | Bắt buộc, mảng 1 đến 6 phần tử; mỗi phần tử đúng hai trường `type` (một trong sáu loại, phân biệt hoa thường) và `enabled` (boolean thật); mỗi `type` tối đa một lần; không nhận trường lạ. `type` hợp lệ nhưng không áp dụng cho loại tài khoản của người gọi là 400 `NOTIFICATION_TYPE_NOT_APPLICABLE` |
 
 **Gói, đơn, tham số, danh mục (admin)**
 

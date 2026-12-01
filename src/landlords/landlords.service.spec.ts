@@ -2,13 +2,16 @@ import type { AccountType } from '../common/auth/account-type';
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
+import type { TransactionRunner } from '../common/persistence/transaction-runner';
 import type { FavoritesRepository } from '../favorites/favorites.repository';
+import type { Prisma } from '../generated/prisma/client';
 import { publicSummaryRow } from '../listings/listings.fixtures';
 import { toPublicSummary } from '../listings/listings.mapper';
 import type {
 	ListingsRepository,
 	PublicSummaryRow,
 } from '../listings/listings.repository';
+import type { NotificationsWriter } from '../notifications/notifications.writer';
 import type { ReviewsRepository } from '../reviews/reviews.repository';
 import type { SettingsService } from '../settings/settings.service';
 import { LandlordsService } from './landlords.service';
@@ -27,10 +30,15 @@ function userOf(userId: string, accountType: AccountType): RequestUser {
 const TENANT = userOf(VIEWER_ID, 'tenant');
 const LANDLORD = userOf(LANDLORD_ID, 'landlord');
 const ADMIN = userOf(ADMIN_ID, 'admin');
+const tx = {
+	marker: 'giao-dich-theo-doi',
+} as unknown as Prisma.TransactionClient;
 
 function build(options: {
 	landlord?: LandlordRow | null;
 	following?: boolean;
+	/** `addFollow` có chèn dòng mới không (mặc định có). */
+	inserted?: boolean;
 	rows?: PublicSummaryRow[];
 	total?: number;
 	saved?: string[];
@@ -46,7 +54,7 @@ function build(options: {
 		),
 		countActiveFollowers: jest.fn(() => Promise.resolve(12)),
 		isFollowing: jest.fn(() => Promise.resolve(options.following ?? false)),
-		addFollow: jest.fn(() => Promise.resolve()),
+		addFollow: jest.fn(() => Promise.resolve(options.inserted ?? true)),
 		removeFollow: jest.fn(() => Promise.resolve()),
 	};
 	const listings = {
@@ -70,14 +78,31 @@ function build(options: {
 			Promise.resolve(options.reviewSummary ?? { count: 0, starSum: 0 }),
 		),
 	};
+	const transactions = {
+		run: jest.fn(
+			<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) => fn(tx),
+		),
+	};
+	const notifications = { newFollower: jest.fn(() => Promise.resolve()) };
 	const service = new LandlordsService(
 		repository as unknown as LandlordsRepository,
 		listings as unknown as ListingsRepository,
 		settings as unknown as SettingsService,
 		favorites as unknown as FavoritesRepository,
 		reviews as unknown as ReviewsRepository,
+		transactions as unknown as TransactionRunner,
+		notifications as unknown as NotificationsWriter,
 	);
-	return { service, repository, listings, settings, favorites, reviews };
+	return {
+		service,
+		repository,
+		listings,
+		settings,
+		favorites,
+		reviews,
+		transactions,
+		notifications,
+	};
 }
 
 describe('LandlordsService.getProfile (spec 0005 AC-1 đến AC-5)', () => {
@@ -197,6 +222,7 @@ describe('LandlordsService.follow (spec 0005 AC-6, AC-8)', () => {
 		expect(repository.addFollow).toHaveBeenCalledWith(
 			VIEWER_ID,
 			LANDLORD_ID,
+			tx,
 		);
 		expect(repository.isFollowing).toHaveBeenCalledWith(
 			VIEWER_ID,
@@ -244,6 +270,7 @@ describe('LandlordsService.follow (spec 0005 AC-6, AC-8)', () => {
 		expect(repository.addFollow).toHaveBeenCalledWith(
 			LANDLORD_ID,
 			VIEWER_ID,
+			tx,
 		);
 	});
 
@@ -252,6 +279,80 @@ describe('LandlordsService.follow (spec 0005 AC-6, AC-8)', () => {
 		const error = await errorOf(service.follow(TENANT, LANDLORD_ID, NOW));
 		expect(error.code).toBe(ErrorCode.LANDLORD_NOT_FOUND);
 		expect(repository.addFollow).not.toHaveBeenCalled();
+	});
+});
+
+describe('LandlordsService.follow ghi thông báo cho chủ trọ (spec 0021 AC-2, AC-7)', () => {
+	it('dòng theo dõi mới: ghi MỘT thông báo new_follower cho chủ trọ ở đường dẫn, cùng giao dịch với dòng theo dõi', async () => {
+		const { service, notifications, transactions } = build({});
+		await service.follow(TENANT, LANDLORD_ID, NOW);
+		expect(notifications.newFollower).toHaveBeenCalledTimes(1);
+		expect(notifications.newFollower).toHaveBeenCalledWith(tx, {
+			landlordId: LANDLORD_ID,
+			followerId: VIEWER_ID,
+		});
+		expect(transactions.run).toHaveBeenCalledTimes(1);
+	});
+
+	it('thông báo chỉ gồm chủ trọ và id người theo dõi để dựng khóa: không có tên hay email của người theo dõi', async () => {
+		const { service, notifications } = build({});
+		await service.follow(TENANT, LANDLORD_ID, NOW);
+		const calls = notifications.newFollower.mock.calls as unknown as [
+			unknown,
+			Record<string, unknown>,
+		][];
+		expect(Object.keys(calls[0]?.[1] ?? {}).sort()).toEqual([
+			'followerId',
+			'landlordId',
+		]);
+	});
+
+	it('cặp đã theo dõi (addFollow trả false): KHÔNG ghi thông báo và vẫn trả hồ sơ', async () => {
+		const { service, notifications } = build({
+			inserted: false,
+			following: true,
+		});
+		const profile = await service.follow(TENANT, LANDLORD_ID, NOW);
+		expect(notifications.newFollower).not.toHaveBeenCalled();
+		expect(profile.isFollowing).toBe(true);
+	});
+
+	it('ghi thông báo SAU dòng theo dõi, tuần tự trong cùng giao dịch', async () => {
+		const { service, repository, notifications } = build({});
+		await service.follow(TENANT, LANDLORD_ID, NOW);
+		expect(repository.addFollow.mock.invocationCallOrder[0]).toBeLessThan(
+			notifications.newFollower.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it('hồ sơ chỉ được đọc SAU khi giao dịch xong: lỗi ghi thông báo thì không đọc lại hồ sơ và lỗi nổi lên', async () => {
+		const { service, repository, notifications } = build({});
+		notifications.newFollower.mockRejectedValueOnce(new Error('db down'));
+		await expect(service.follow(TENANT, LANDLORD_ID, NOW)).rejects.toThrow(
+			'db down',
+		);
+		expect(repository.countActiveFollowers).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['tự theo dõi (409)', TENANT, VIEWER_ID, {}],
+		['admin (403)', ADMIN, LANDLORD_ID, {}],
+		['chủ trọ không hợp lệ (404)', TENANT, LANDLORD_ID, { landlord: null }],
+	])(
+		'%s: không mở giao dịch và không ghi thông báo',
+		async (_name, user, landlordId, options) => {
+			const { service, notifications, transactions } = build(options);
+			await errorOf(service.follow(user, landlordId, NOW));
+			expect(transactions.run).not.toHaveBeenCalled();
+			expect(notifications.newFollower).not.toHaveBeenCalled();
+		},
+	);
+
+	it('bỏ theo dõi không ghi và không xóa thông báo nào', async () => {
+		const { service, notifications, transactions } = build({});
+		await service.unfollow(TENANT, LANDLORD_ID, NOW);
+		expect(transactions.run).not.toHaveBeenCalled();
+		expect(notifications.newFollower).not.toHaveBeenCalled();
 	});
 });
 

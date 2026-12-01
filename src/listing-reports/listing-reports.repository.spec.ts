@@ -1,4 +1,5 @@
 import type { PrismaService } from '../database/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import {
 	LISTING_ID,
 	OTHER_ID,
@@ -125,6 +126,16 @@ describe('ListingReportsRepository.insertIfNoOpen (spec 0019 AC-1, AC-3)', () =>
 		await expect(
 			repository.insertIfNoOpen(REPORTER_ID, LISTING_ID, 'scam', 'x'),
 		).resolves.toBe(row);
+	});
+
+	it('có tx thì chạy câu INSERT trên giao dịch đó, không chạm PrismaService (spec 0021 AC-7)', async () => {
+		const { repository, queryRaw: outside } = build([insertedReportRow()]);
+		const inside = jest.fn(() => Promise.resolve([insertedReportRow()]));
+		await repository.insertIfNoOpen(REPORTER_ID, LISTING_ID, 'scam', null, {
+			$queryRaw: inside,
+		} as unknown as Prisma.TransactionClient);
+		expect(inside).toHaveBeenCalledTimes(1);
+		expect(outside).not.toHaveBeenCalled();
 	});
 });
 

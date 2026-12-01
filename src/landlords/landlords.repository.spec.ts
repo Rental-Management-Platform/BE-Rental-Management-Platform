@@ -1,4 +1,5 @@
 import type { PrismaService } from '../database/prisma.service';
+import type { Prisma } from '../generated/prisma/client';
 import { LandlordsRepository } from './landlords.repository';
 
 describe('LandlordsRepository.findActiveLandlord (spec 0005 AC-2)', () => {
@@ -72,18 +73,38 @@ describe('LandlordsRepository.isFollowing (spec 0005 AC-1)', () => {
 });
 
 describe('LandlordsRepository.addFollow (spec 0005 AC-6)', () => {
-	it('ghi một dòng bằng createMany với skipDuplicates: cặp đã có thì không lỗi và không thêm dòng', async () => {
+	it('ghi một dòng bằng createMany với skipDuplicates: cặp đã có thì không lỗi, không thêm dòng và trả false', async () => {
 		const createMany = jest.fn(() => Promise.resolve({ count: 0 }));
 		const repository = new LandlordsRepository({
 			follow: { createMany },
 		} as unknown as PrismaService);
-		await expect(
-			repository.addFollow('u1', 'chu-1'),
-		).resolves.toBeUndefined();
+		await expect(repository.addFollow('u1', 'chu-1')).resolves.toBe(false);
 		expect(createMany).toHaveBeenCalledWith({
 			data: [{ userId: 'u1', landlordId: 'chu-1' }],
 			skipDuplicates: true,
 		});
+	});
+
+	it('dòng mới được chèn (count là 1) thì trả true: nơi gọi chỉ ghi thông báo ở trường hợp này (spec 0021 AC-2)', async () => {
+		const createMany = jest.fn(() => Promise.resolve({ count: 1 }));
+		const repository = new LandlordsRepository({
+			follow: { createMany },
+		} as unknown as PrismaService);
+		await expect(repository.addFollow('u1', 'chu-1')).resolves.toBe(true);
+	});
+
+	it('có tx thì ghi bằng giao dịch đó, không chạm PrismaService (spec 0021 AC-7)', async () => {
+		const outside = jest.fn(() => Promise.resolve({ count: 1 }));
+		const inside = jest.fn(() => Promise.resolve({ count: 1 }));
+		const repository = new LandlordsRepository({
+			follow: { createMany: outside },
+		} as unknown as PrismaService);
+		const tx = {
+			follow: { createMany: inside },
+		} as unknown as Prisma.TransactionClient;
+		await repository.addFollow('u1', 'chu-1', tx);
+		expect(inside).toHaveBeenCalledTimes(1);
+		expect(outside).not.toHaveBeenCalled();
 	});
 });
 

@@ -8,6 +8,7 @@ import { skipOf, toPage } from '../common/pagination/pagination';
 import { TransactionRunner } from '../common/persistence/transaction-runner';
 import type { Prisma } from '../generated/prisma/client';
 import { generateListingCode } from '../listings/listing-code';
+import { NotificationsWriter } from '../notifications/notifications.writer';
 import { PlansRepository } from '../plans/plans.repository';
 import { SubscriptionsRepository } from '../subscriptions/subscriptions.repository';
 import { UsersService } from '../users/users.service';
@@ -36,6 +37,7 @@ export class OrdersService {
 		private readonly subscriptions: SubscriptionsRepository,
 		private readonly transactions: TransactionRunner,
 		private readonly users: UsersService,
+		private readonly notifications: NotificationsWriter,
 	) {}
 
 	/**
@@ -123,7 +125,8 @@ export class OrdersService {
 	 * Thanh toán thử. Trong MỘT giao dịch: đơn `pending` thành `paid` và một kỳ gói được tạo, nên lỗi giữa chừng
 	 * không để lại đơn `paid` thiếu kỳ hay kỳ thiếu đơn. Thứ tự báo lỗi: 404 hoặc 403 sở hữu, rồi trạng thái đơn
 	 * (`cancelled` thì 409 `ORDER_STATE_INVALID`), rồi gói (đã tắt thì 409 `PLAN_INACTIVE`, đơn vẫn `pending`).
-	 * Đơn đã `paid` thì trả đúng kết quả lần trước, không tạo kỳ mới: bấm đúp và bấm đồng thời an toàn.
+	 * Đơn đã `paid` thì trả đúng kết quả lần trước, không tạo kỳ mới và không ghi thông báo mới: bấm đúp và bấm đồng thời
+	 * an toàn. Đơn mới thành `paid` thì mọi admin chưa xóa mềm nhận thông báo `order_paid` trong cùng giao dịch.
 	 *
 	 * Kỳ mới bắt đầu ở thời điểm lớn hơn trong `now` và `ends_at` lớn nhất của các kỳ của chủ trọ (mua khi đang
 	 * có gói thì nối vào cuối, kể cả gói khác), và dài đúng `durationDays` đã chốt trên đơn, chính xác đến mili giây.
@@ -166,6 +169,9 @@ export class OrdersService {
 			if (!(await this.repository.markPaid(order.id, now, tx))) {
 				throw new AppException(ErrorCode.ORDER_STATE_INVALID);
 			}
+			// Chỉ tới đây khi đơn thật sự mới thành `paid` (nhánh đơn đã `paid` đã `return` ở trên): báo mọi admin trong
+			// cùng giao dịch (spec 0021 AC-6). Lỗi ở câu thông báo thì đơn cũng không thành `paid`.
+			await this.notifications.orderPaid(tx, { orderId: order.id });
 		});
 		return this.readOne(id);
 	}

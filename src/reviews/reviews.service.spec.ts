@@ -4,11 +4,14 @@ import type { PermissionKey } from '../common/auth/permission-catalog';
 import { AppException } from '../common/errors/app.exception';
 import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
+import type { TransactionRunner } from '../common/persistence/transaction-runner';
+import type { Prisma } from '../generated/prisma/client';
 import type {
 	LandlordRow,
 	LandlordsRepository,
 } from '../landlords/landlords.repository';
 import type { ModerationLogsRepository } from '../moderation/moderation-logs.repository';
+import type { NotificationsWriter } from '../notifications/notifications.writer';
 import type { CreateReviewDto } from './dto/create-review.dto';
 import type { UpdateReviewDto } from './dto/update-review.dto';
 import {
@@ -40,6 +43,9 @@ const TENANT = userOf(TENANT_ID, 'tenant', [
 	'review:delete',
 ]);
 const ADMIN = userOf(ADMIN_ID, 'admin', ['review:manage']);
+const tx = {
+	marker: 'giao-dich-danh-gia',
+} as unknown as Prisma.TransactionClient;
 
 interface Options {
 	landlord?: LandlordRow | null;
@@ -95,13 +101,29 @@ function build(options: Options = {}) {
 			Promise.resolve(options.reasons ?? new Map<string, string>()),
 		),
 	};
+	const transactions = {
+		run: jest.fn(
+			<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) => fn(tx),
+		),
+	};
+	const notifications = { newReview: jest.fn(() => Promise.resolve()) };
 	const service = new ReviewsService(
 		repository as unknown as ReviewsRepository,
 		landlords as unknown as LandlordsRepository,
 		chat as unknown as ChatRepository,
 		logs as unknown as ModerationLogsRepository,
+		transactions as unknown as TransactionRunner,
+		notifications as unknown as NotificationsWriter,
 	);
-	return { service, repository, landlords, chat, logs };
+	return {
+		service,
+		repository,
+		landlords,
+		chat,
+		logs,
+		transactions,
+		notifications,
+	};
 }
 
 async function errorOf(promise: Promise<unknown>): Promise<AppException> {
@@ -261,6 +283,7 @@ describe('ReviewsService.create (spec 0014 AC-3 đến AC-5)', () => {
 			LANDLORD_ID,
 			5,
 			'Rất tốt',
+			tx,
 		);
 		expect(created).toMatchObject({
 			id: REVIEW_ID,
@@ -282,6 +305,7 @@ describe('ReviewsService.create (spec 0014 AC-3 đến AC-5)', () => {
 				LANDLORD_ID,
 				3,
 				null,
+				tx,
 			);
 		},
 	);
@@ -353,6 +377,91 @@ describe('ReviewsService.create (spec 0014 AC-3 đến AC-5)', () => {
 		expect(
 			(await errorOf(c.service.create(TENANT, LANDLORD_ID, CREATE))).code,
 		).toBe(ErrorCode.REVIEW_NOT_ELIGIBLE);
+	});
+});
+
+describe('ReviewsService.create ghi thông báo cho chủ trọ (spec 0021 AC-3, AC-7)', () => {
+	it('dòng mới: ghi MỘT thông báo new_review với id dòng vừa ghi, người viết trong token, chủ trọ ở đường dẫn và số sao, cùng giao dịch', async () => {
+		const { service, notifications, transactions } = build();
+		await service.create(TENANT, LANDLORD_ID, CREATE);
+		expect(notifications.newReview).toHaveBeenCalledTimes(1);
+		expect(notifications.newReview).toHaveBeenCalledWith(tx, {
+			reviewId: REVIEW_ID,
+			authorId: TENANT_ID,
+			landlordId: LANDLORD_ID,
+			stars: 5,
+		});
+		expect(transactions.run).toHaveBeenCalledTimes(1);
+	});
+
+	it('thông báo không mang nhận xét: không có trường comment nào đi vào writer', async () => {
+		const { service, notifications } = build();
+		await service.create(TENANT, LANDLORD_ID, CREATE);
+		const calls = notifications.newReview.mock.calls as unknown as [
+			unknown,
+			Record<string, unknown>,
+		][];
+		expect(Object.keys(calls[0]?.[1] ?? {}).sort()).toEqual([
+			'authorId',
+			'landlordId',
+			'reviewId',
+			'stars',
+		]);
+	});
+
+	it('ghi thông báo SAU dòng đánh giá, tuần tự trong cùng giao dịch', async () => {
+		const { service, repository, notifications } = build();
+		await service.create(TENANT, LANDLORD_ID, CREATE);
+		expect(
+			repository.insertIfAbsent.mock.invocationCallOrder[0],
+		).toBeLessThan(
+			notifications.newReview.mock.invocationCallOrder[0] ?? 0,
+		);
+	});
+
+	it('cặp đã có đánh giá (INSERT không trả dòng): 409 và KHÔNG ghi thông báo', async () => {
+		const { service, notifications } = build({ inserted: null });
+		const error = await errorOf(
+			service.create(TENANT, LANDLORD_ID, CREATE),
+		);
+		expect(error.code).toBe(ErrorCode.REVIEW_ALREADY_EXISTS);
+		expect(notifications.newReview).not.toHaveBeenCalled();
+	});
+
+	it('ghi thông báo lỗi thì lỗi nổi lên (giao dịch hủy nên dòng đánh giá không lưu), không trả đánh giá', async () => {
+		const { service, notifications } = build();
+		notifications.newReview.mockRejectedValueOnce(new Error('db down'));
+		await expect(
+			service.create(TENANT, LANDLORD_ID, CREATE),
+		).rejects.toThrow('db down');
+	});
+
+	it.each([
+		['admin (403)', ADMIN, LANDLORD_ID, {}],
+		[
+			'tự đánh giá (409)',
+			userOf(LANDLORD_ID, 'landlord', ['review:create']),
+			LANDLORD_ID,
+			{},
+		],
+		['chủ trọ không hợp lệ (404)', TENANT, LANDLORD_ID, { landlord: null }],
+		['chưa đủ điều kiện (403)', TENANT, LANDLORD_ID, { replied: false }],
+	])(
+		'%s: không mở giao dịch và không ghi thông báo',
+		async (_name, user, landlordId, options) => {
+			const { service, notifications, transactions } = build(options);
+			await errorOf(service.create(user, landlordId, CREATE));
+			expect(transactions.run).not.toHaveBeenCalled();
+			expect(notifications.newReview).not.toHaveBeenCalled();
+		},
+	);
+
+	it('sửa và xóa đánh giá không sinh thông báo', async () => {
+		const { service, notifications, transactions } = build();
+		await service.update(TENANT, LANDLORD_ID, { stars: 4 });
+		await service.remove(TENANT, LANDLORD_ID);
+		expect(transactions.run).not.toHaveBeenCalled();
+		expect(notifications.newReview).not.toHaveBeenCalled();
 	});
 });
 

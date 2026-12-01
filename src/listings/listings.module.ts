@@ -5,6 +5,7 @@ import { FavoritesDataModule } from '../favorites/favorites-data.module';
 import { ListingReviewsDataModule } from '../listing-reviews/listing-reviews-data.module';
 import { MembershipsModule } from '../memberships/memberships.module';
 import { ModerationModule } from '../moderation/moderation.module';
+import { NotificationsDataModule } from '../notifications/notifications-data.module';
 import { PropertiesModule } from '../properties/properties.module';
 import { SettingsModule } from '../settings/settings.module';
 import { StorageModule } from '../storage/storage.module';
@@ -41,6 +42,7 @@ const MAX_FILES_PER_REQUEST = 5;
 		ListingReviewsDataModule,
 		PropertiesModule,
 		ModerationModule,
+		NotificationsDataModule,
 		MembershipsModule,
 		SettingsModule,
 		UsersModule,

@@ -5,9 +5,11 @@ import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
 import type { Page, PaginationQueryDto } from '../common/pagination/pagination';
 import { skipOf, toPage } from '../common/pagination/pagination';
+import { TransactionRunner } from '../common/persistence/transaction-runner';
 import { ChatRepository } from '../chat/chat.repository';
 import { LandlordsRepository } from '../landlords/landlords.repository';
 import { ModerationLogsRepository } from '../moderation/moderation-logs.repository';
+import { NotificationsWriter } from '../notifications/notifications.writer';
 import type { CreateReviewDto } from './dto/create-review.dto';
 import type {
 	MyReviewResponse,
@@ -32,6 +34,8 @@ export class ReviewsService {
 		private readonly landlords: LandlordsRepository,
 		private readonly chat: ChatRepository,
 		private readonly logs: ModerationLogsRepository,
+		private readonly transactions: TransactionRunner,
+		private readonly notifications: NotificationsWriter,
 	) {}
 
 	/**
@@ -84,8 +88,12 @@ export class ReviewsService {
 	 * Viết đánh giá (spec 0014 AC-3 đến AC-5). Tự đánh giá thì 409 `CANNOT_REVIEW_SELF` (so id, trước mọi truy vấn).
 	 * Chưa đủ điều kiện (chưa nhắn, hoặc chủ trọ chưa trả lời, hoặc chỉ nhắn với người khác) thì 403
 	 * `REVIEW_NOT_ELIGIBLE`. Một câu `INSERT ... ON CONFLICT DO NOTHING RETURNING`: không trả dòng nào nghĩa là cặp đã
-	 * có, thành 409 `REVIEW_ALREADY_EXISTS`. Không cần giao dịch: đủ điều kiện không bao giờ mất đi (chat bất biến)
-	 * nên giữa kiểm và ghi không có cửa sổ đua; hai lần gọi đồng thời cùng cặp chỉ một lần thắng nhờ khóa duy nhất.
+	 * có, thành 409 `REVIEW_ALREADY_EXISTS`. Giữa kiểm điều kiện và ghi không có cửa sổ đua: đủ điều kiện không bao giờ
+	 * mất đi (chat bất biến); hai lần gọi đồng thời cùng cặp chỉ một lần thắng nhờ khóa duy nhất.
+	 *
+	 * Dòng đánh giá và thông báo `new_review` cho chủ trọ ghi trong MỘT giao dịch ngắn (spec 0021 AC-3, AC-7): thông báo
+	 * chỉ ghi khi dòng thật sự mới được chèn, nên cặp đã có (409) không sinh gì; sửa đánh giá không đi qua đây; xóa rồi
+	 * viết lại ra dòng mới nhưng khóa chống trùng theo người viết chặn thông báo thứ hai. 409 ném SAU giao dịch.
 	 */
 	async create(
 		user: RequestUser,
@@ -98,12 +106,24 @@ export class ReviewsService {
 		await this.assertActiveLandlord(landlordId);
 		if (!(await this.chat.hasLandlordReplied(user.userId, landlordId)))
 			throw new AppException(ErrorCode.REVIEW_NOT_ELIGIBLE);
-		const row = await this.repository.insertIfAbsent(
-			user.userId,
-			landlordId,
-			dto.stars,
-			dto.comment ?? null,
-		);
+		const row = await this.transactions.run(async (tx) => {
+			const inserted = await this.repository.insertIfAbsent(
+				user.userId,
+				landlordId,
+				dto.stars,
+				dto.comment ?? null,
+				tx,
+			);
+			if (inserted !== null) {
+				await this.notifications.newReview(tx, {
+					reviewId: inserted.id,
+					authorId: user.userId,
+					landlordId,
+					stars: dto.stars,
+				});
+			}
+			return inserted;
+		});
 		if (row === null)
 			throw new AppException(ErrorCode.REVIEW_ALREADY_EXISTS);
 		return toMyReview(row, null);

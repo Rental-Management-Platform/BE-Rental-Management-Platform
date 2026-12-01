@@ -380,8 +380,48 @@ describe('permission catalog', () => {
 		});
 	});
 
+	describe('quyền thông báo trong app (spec 0021 AC-16)', () => {
+		const keys = ['notification:read', 'notification:update'] as const;
+
+		it.each(keys)('%s là khóa hợp lệ và không chỉ admin giữ', (key) => {
+			expect(isPermissionKey(key)).toBe(true);
+			expect(isAdminOnly(key)).toBe(false);
+		});
+
+		it('không có hành động chỉ admin nên manage của module cũng không chỉ admin (không dính PERMISSION_ADMIN_ONLY)', () => {
+			expect(isAdminOnly('notification:manage')).toBe(false);
+		});
+
+		it('module có hai hành động read, update, áp cho tài nguyên của chính người gọi, không có hành động chỉ admin', () => {
+			const notification = describeCatalog().find(
+				(entry) => entry.module === 'notification',
+			);
+			expect(notification?.actions).toEqual(['read', 'update']);
+			expect(notification?.ownerScoped).toBe(true);
+			expect(notification?.adminActions).toEqual([]);
+		});
+
+		it('admin giữ cả hai khóa vì manage mọi module', () => {
+			for (const key of keys) expect(ADMIN_PERMISSIONS).toContain(key);
+		});
+
+		it('chủ trọ giữ cả hai khóa nên token gộp thành notification:manage, và manage đủ cho cả hai khóa', () => {
+			expect(compressPermissions([...keys])).toEqual([
+				'notification:manage',
+			]);
+			expect(hasPermissions(['notification:manage'], [...keys])).toBe(
+				true,
+			);
+		});
+
+		it('người tìm trọ không giữ khóa nào nên không qua guard quyền của sáu route', () => {
+			expect(hasPermissions([], ['notification:read'])).toBe(false);
+			expect(hasPermissions([], ['notification:update'])).toBe(false);
+		});
+	});
+
 	describe('phạm vi MVP', () => {
-		it('đúng 17 module của MVP', () => {
+		it('đúng 18 module của MVP', () => {
 			expect(
 				describeCatalog()
 					.map((entry) => entry.module)
@@ -405,6 +445,7 @@ describe('permission catalog', () => {
 					'review',
 					'statistic',
 					'report',
+					'notification',
 				].sort(),
 			);
 		});

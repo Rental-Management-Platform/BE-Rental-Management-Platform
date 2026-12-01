@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
-import type { User } from '../generated/prisma/client';
+import type { Prisma, User } from '../generated/prisma/client';
 
 /** Phần của dòng `users` mà hồ sơ công khai cần: không email, không số điện thoại. */
 export type LandlordRow = Pick<User, 'id' | 'name' | 'createdAt'>;
@@ -52,12 +52,20 @@ export class LandlordsRepository {
 	/**
 	 * Ghi dòng theo dõi bằng một câu `INSERT ... ON CONFLICT DO NOTHING` (`createMany` với `skipDuplicates`): cặp đã
 	 * có thì không làm gì và không lỗi, nên bấm lặp hay hai lần gọi đồng thời vẫn ra đúng một dòng (spec 0005 AC-6).
+	 * Trả `true` khi dòng thật sự mới được chèn (`count` là 1), `false` khi cặp đã có: nơi gọi chỉ ghi thông báo ở
+	 * trường hợp đầu (spec 0021 AC-2). `tx` là giao dịch của nơi gọi, để dòng theo dõi và thông báo cùng thành công hay
+	 * cùng hủy; vắng thì chạy ngoài giao dịch.
 	 */
-	async addFollow(userId: string, landlordId: string): Promise<void> {
-		await this.prisma.follow.createMany({
+	async addFollow(
+		userId: string,
+		landlordId: string,
+		tx?: Prisma.TransactionClient,
+	): Promise<boolean> {
+		const result = await (tx ?? this.prisma).follow.createMany({
 			data: [{ userId, landlordId }],
 			skipDuplicates: true,
 		});
+		return result.count === 1;
 	}
 
 	/** Xóa dòng theo dõi của đúng cặp; không có dòng nào thì không làm gì và không lỗi (spec 0005 AC-7). */

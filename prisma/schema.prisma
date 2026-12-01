@@ -64,6 +64,10 @@ model User {
   listingReviewsWritten   ListingReview[] @relation("ListingReviewAuthor")
   /// Báo cáo tin người này đã gửi (spec 0019 báo cáo tin). Chỉ admin và chính người báo đọc được.
   listingReportsFiled     ListingReport[] @relation("ListingReportReporter")
+  /// Thông báo gửi cho người này (spec 0021 thông báo trong app). Chỉ chính người nhận đọc được.
+  notificationsReceived   Notification[] @relation("NotificationRecipient")
+  /// Các loại thông báo người này đã tắt (spec 0021). Có dòng nghĩa là đang tắt, không có dòng nghĩa là đang bật.
+  notificationPreferences NotificationPreference[] @relation("NotificationPreferenceUser")
 
   @@index([accountType], map: "users_account_type_idx")
   @@map("users")
@@ -567,4 +571,42 @@ model ListingDailyView {
   // Khóa chính cũng là đích của ON CONFLICT và chỉ mục cho việc quét theo khoảng ngày của một tin.
   @@id([listingId, day], map: "listing_daily_views_pkey")
   @@map("listing_daily_views")
+}
+
+/// Một thông báo trong app cho một người nhận, là bản chụp lúc xảy ra sự kiện (spec 0021). Ghi cùng giao dịch với sự kiện gốc
+/// bằng một câu INSERT ... SELECT; không có khóa ngoại tới tin, đơn, đánh giá hay báo cáo vì các id đó nằm trong `data`.
+/// CHECK (`type` sáu loại, `data` là object, `dedupe_key` 1 đến 200 ký tự) và chỉ mục một phần cho thông báo chưa đọc nằm ở migration.
+model Notification {
+  id          String    @id(map: "notifications_pkey") @default(dbgenerated("uuidv7()")) @db.Uuid
+  /// Người nhận: chủ trọ hoặc admin, không bao giờ lấy từ body hay query. Khóa ngoại không ép được "đúng loại tài khoản của `type`": `NotificationsWriter` lo.
+  recipientId String    @map("recipient_id") @db.Uuid
+  /// Một trong sáu loại (CHECK notifications_type_check ở migration).
+  type        String
+  /// Bản chụp các id và chữ cần để dựng tiêu đề, nội dung và đích lúc đọc. Không bao giờ chứa danh tính người theo dõi hay người báo.
+  data        Json      @default("{}")
+  /// Khóa chống thừa: mỗi (recipient_id, dedupe_key) tối đa một dòng, kể cả khi gửi đồng thời.
+  dedupeKey   String    @map("dedupe_key")
+  /// Chỉ đổi một lần từ NULL sang một thời điểm; đã đọc là trạng thái cuối.
+  readAt      DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  recipient User @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Restrict, map: "notifications_recipient_id_fk")
+
+  @@unique([recipientId, dedupeKey], map: "notifications_recipient_id_dedupe_key_unique")
+  // Danh sách của một người nhận: mới nhất trước. Chỉ mục một phần cho `read_at IS NULL` viết tay ở migration: Prisma không diễn đạt được.
+  @@index([recipientId, createdAt(sort: Desc), id(sort: Desc)], map: "notifications_recipient_id_created_at_idx")
+  @@map("notifications")
+}
+
+/// Công tắc từng loại thông báo của một người (spec 0021). Chỉ lưu các loại đã tắt: có dòng nghĩa là đang tắt, không có dòng nghĩa là đang bật.
+model NotificationPreference {
+  userId    String   @map("user_id") @db.Uuid
+  /// Một trong sáu loại (CHECK notification_preferences_type_check ở migration).
+  type      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation("NotificationPreferenceUser", fields: [userId], references: [id], onDelete: Restrict, map: "notification_preferences_user_id_fk")
+
+  @@id([userId, type], map: "notification_preferences_pkey")
+  @@map("notification_preferences")
 }

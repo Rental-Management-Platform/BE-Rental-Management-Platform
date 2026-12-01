@@ -5,6 +5,7 @@ import {
 	isManageKey,
 	isPermissionKey,
 } from '../common/auth/permission-catalog';
+import { NOTIFICATION_TYPES } from '../notifications/notification-type';
 
 /**
  * Quyền mặc định của landlord và tenant được ghi thẳng thành danh sách khóa trong migration
@@ -46,6 +47,12 @@ const STATISTIC = join(
 const REPORTS = join(
 	MIGRATIONS,
 	'20261130090000_listing_reports',
+	'migration.sql',
+);
+
+const NOTIFICATIONS = join(
+	MIGRATIONS,
+	'20261201090000_in_app_notifications',
 	'migration.sql',
 );
 
@@ -106,7 +113,11 @@ function readReportsAdded(): Record<string, string[]> {
 	return readAdded(REPORTS);
 }
 
-/** Quyền mặc định thực tế sau khi áp migration đầu và migration dọn (chưa tính chat, đánh giá, thống kê và báo cáo tin). */
+function readNotificationsAdded(): Record<string, string[]> {
+	return readAdded(NOTIFICATIONS);
+}
+
+/** Quyền mặc định thực tế sau khi áp migration đầu và migration dọn (chưa tính chat, đánh giá, thống kê, báo cáo tin và thông báo). */
 function effectiveDefaults(inserted: string[]): string[] {
 	const { modules, keys } = readRemoved();
 	return inserted.filter(
@@ -115,7 +126,7 @@ function effectiveDefaults(inserted: string[]): string[] {
 	);
 }
 
-/** Quyền mặc định thực tế sau khi áp cả sáu migration. */
+/** Quyền mặc định thực tế sau khi áp cả bảy migration. */
 function currentDefaults(role: string, inserted: string[]): string[] {
 	return [
 		...effectiveDefaults(inserted),
@@ -123,6 +134,7 @@ function currentDefaults(role: string, inserted: string[]): string[] {
 		...(readReviewsAdded()[role] ?? []),
 		...(readStatisticAdded()[role] ?? []),
 		...(readReportsAdded()[role] ?? []),
+		...(readNotificationsAdded()[role] ?? []),
 	];
 }
 
@@ -181,6 +193,7 @@ describe('quyền mặc định trong các migration', () => {
 			readReviewsAdded(),
 			readStatisticAdded(),
 			readReportsAdded(),
+			readNotificationsAdded(),
 		]) {
 			for (const [role, keys] of [
 				['landlord', landlord],
@@ -218,6 +231,8 @@ describe('quyền mặc định trong các migration', () => {
 				'statistic:read',
 				'report:create',
 				'report:read',
+				'notification:read',
+				'notification:update',
 			].sort(),
 		);
 		expect(currentDefaults('tenant', tenant ?? []).sort()).toEqual(
@@ -241,6 +256,89 @@ describe('quyền mặc định trong các migration', () => {
 				'report:read',
 			].sort(),
 		);
+	});
+
+	describe('migration thông báo trong app (spec 0021 AC-16, AC-18)', () => {
+		it('chỉ đụng landlord, đúng một câu UPDATE: người tìm trọ không giữ khóa notification nào', () => {
+			expect(Object.keys(readNotificationsAdded())).toEqual(['landlord']);
+			const sql = readFileSync(NOTIFICATIONS, 'utf8');
+			expect(sql.match(/UPDATE "account_types"/g)).toHaveLength(1);
+			expect(currentDefaults('tenant', tenant ?? [])).not.toEqual(
+				expect.arrayContaining([
+					expect.stringMatching(/^notification:/),
+				]),
+			);
+		});
+
+		it('chủ trọ được thêm đúng hai khóa notification:read và notification:update, không có notification:manage', () => {
+			const added = readNotificationsAdded()['landlord'] ?? [];
+			expect([...added].sort()).toEqual([
+				'notification:read',
+				'notification:update',
+			]);
+			expect(added).not.toContain('notification:manage');
+		});
+
+		it('chỉ thêm khóa còn thiếu nên chạy lại không thêm trùng', () => {
+			const sql = readFileSync(NOTIFICATIONS, 'utf8');
+			expect(sql.match(/WHERE k <> ALL \("permissions"\)/g)).toHaveLength(
+				1,
+			);
+		});
+
+		it('chạy sau migration dọn, chat, đánh giá, thống kê và báo cáo tin, nếu không hai khóa mới bị dọn nhầm', () => {
+			for (const earlier of [
+				'20261011090000_mvp_permission_cleanup',
+				'20261105090000_chat_conversations_messages',
+				'20261109090000_listing_reviews',
+				'20261116100000_landlord_statistic_permission',
+				'20261130090000_listing_reports',
+			]) {
+				expect('20261201090000_in_app_notifications' > earlier).toBe(
+					true,
+				);
+			}
+			const { modules } = readRemoved();
+			expect(modules).not.toContain('notification');
+		});
+
+		it('có đủ ba CHECK của notifications và một của notification_preferences, khớp spec: sáu loại ở cả hai bảng, data là object, khóa chống thừa 1 đến 200 ký tự', () => {
+			const sql = readFileSync(NOTIFICATIONS, 'utf8');
+			for (const name of [
+				'notifications_type_check',
+				'notifications_data_check',
+				'notifications_dedupe_key_check',
+				'notification_preferences_type_check',
+			]) {
+				expect(sql).toContain(`ADD CONSTRAINT "${name}" CHECK`);
+			}
+			const types = `'listing_hidden', 'new_follower', 'new_review', 'new_listing_review', 'listing_reported', 'order_paid'`;
+			expect(sql.split(`"type" IN (${types})`)).toHaveLength(3);
+			expect(sql).toContain(`jsonb_typeof("data") = 'object'`);
+			expect(sql).toContain(
+				`char_length("dedupe_key") BETWEEN 1 AND 200`,
+			);
+		});
+
+		it('hằng NOTIFICATION_TYPES khớp danh sách loại trong CHECK của migration', () => {
+			const sql = readFileSync(NOTIFICATIONS, 'utf8');
+			const check =
+				/"notifications_type_check" CHECK \("type" IN \(([^)]*)\)\)/.exec(
+					sql,
+				);
+			expect(quoted(check?.[1])).toEqual([...NOTIFICATION_TYPES]);
+		});
+
+		it('duy nhất (recipient_id, dedupe_key), chỉ mục một phần cho chưa đọc, hai khóa ngoại RESTRICT', () => {
+			const sql = readFileSync(NOTIFICATIONS, 'utf8');
+			expect(sql).toContain(
+				`CREATE UNIQUE INDEX "notifications_recipient_id_dedupe_key_unique" ON "notifications"("recipient_id", "dedupe_key")`,
+			);
+			expect(sql).toContain(
+				`CREATE INDEX "notifications_recipient_id_unread_created_at_idx" ON "notifications"("recipient_id", "created_at" DESC, "id" DESC) WHERE "read_at" IS NULL`,
+			);
+			expect(sql.match(/ON DELETE RESTRICT/g)).toHaveLength(2);
+		});
 	});
 
 	describe('migration báo cáo tin (spec 0019 AC-11, AC-13)', () => {

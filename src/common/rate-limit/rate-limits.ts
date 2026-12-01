@@ -33,6 +33,8 @@ export type RateLimitGroup =
 	| 'chatRead'
 	| 'reviewWrite'
 	| 'reportWrite'
+	| 'notificationRead'
+	| 'notificationWrite'
 	| 'publicRead'
 	| 'publicDetail';
 
@@ -92,6 +94,10 @@ export const RATE_LIMITS: Readonly<
 	// Spec báo cáo tin (0019) AC-12, con số bạn chốt ngày 2026-11-30: chỉ `POST /listings/:id/reports`. `GET /me/reports`
 	// dùng `publicRead`; bốn route admin không giới hạn thêm.
 	reportWrite: { user: { limit: 10, ttlMs: HOUR } },
+	// Spec thông báo trong app (0021) AC-17. Mỗi route đếm riêng, chỉ chung con số. 120 lần mỗi phút cho ba route `GET`:
+	// FE hỏi số chưa đọc mỗi 30 giây chỉ tốn 2 lần mỗi phút, còn dư cho nhiều tab. 60 lần mỗi phút cho ba route ghi.
+	notificationRead: { user: { limit: 120, ttlMs: MINUTE } },
+	notificationWrite: { user: { limit: 60, ttlMs: MINUTE } },
 	// Danh sách công khai. 300 lần mỗi phút theo IP đủ rộng cho nhiều sinh viên dùng chung một IP ký túc xá.
 	publicRead: { ip: { limit: 300, ttlMs: MINUTE } },
 	// Chi tiết tin công khai. Bộ đếm `user` chỉ chạy khi request có người đăng nhập (xem `hasUser`), để một

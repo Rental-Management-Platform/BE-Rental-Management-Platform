@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ChatDataModule } from '../chat/chat-data.module';
 import { ListingsDataModule } from '../listings/listings-data.module';
 import { ModerationModule } from '../moderation/moderation.module';
+import { NotificationsDataModule } from '../notifications/notifications-data.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ListingReviewModerationController } from './listing-review-moderation.controller';
 import { ListingReviewModerationService } from './listing-review-moderation.service';
@@ -17,6 +18,7 @@ import { ListingReviewsService } from './listing-reviews.service';
 		ChatDataModule,
 		SettingsModule,
 		ModerationModule,
+		NotificationsDataModule,
 	],
 	controllers: [ListingReviewsController, ListingReviewModerationController],
 	providers: [ListingReviewsService, ListingReviewModerationService],

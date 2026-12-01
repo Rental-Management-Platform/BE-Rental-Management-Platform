@@ -114,15 +114,19 @@ export class ListingReportsRepository {
 	 * unique`. Trả `null` khi người này đã có báo cáo `open` cho tin (không ghi gì); hai lần gọi đồng thời cùng cặp ra
 	 * đúng một dòng. Báo cáo đã đóng không nằm trong chỉ mục nên người này báo lại được. `id`, `status` ban đầu `open`,
 	 * `created_at` và `updated_at` do DB sinh. `note` là `null` khi không có ghi chú. Tiêu đề và mã của tin lấy ngay
-	 * trong câu để dựng kết quả trả về.
+	 * trong câu để dựng kết quả trả về. `tx` là giao dịch của nơi gọi, để dòng báo cáo và thông báo `listing_reported` cho
+	 * admin cùng thành công hay cùng hủy (spec 0021 AC-5, AC-7); vắng thì chạy ngoài giao dịch.
 	 */
 	async insertIfNoOpen(
 		reporterId: string,
 		listingId: string,
 		reason: ListingReportReason,
 		note: string | null,
+		tx?: Prisma.TransactionClient,
 	): Promise<InsertedListingReportRow | null> {
-		const rows = await this.prisma.$queryRaw<InsertedListingReportRow[]>`
+		const rows = await (tx ?? this.prisma).$queryRaw<
+			InsertedListingReportRow[]
+		>`
 			WITH inserted AS (
 				INSERT INTO listing_reports (listing_id, reporter_id, reason, note)
 				VALUES (${listingId}::uuid, ${reporterId}::uuid, ${reason}::text, ${note}::text)

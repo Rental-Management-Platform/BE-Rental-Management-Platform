@@ -4,10 +4,12 @@ import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
 import type { Page, PaginationQueryDto } from '../common/pagination/pagination';
 import { skipOf, toPage } from '../common/pagination/pagination';
+import { TransactionRunner } from '../common/persistence/transaction-runner';
 import { FavoritesRepository } from '../favorites/favorites.repository';
 import type { PublicListingSummaryResponse } from '../listings/dto/listing.response';
 import { toPublicSummary } from '../listings/listings.mapper';
 import { ListingsRepository } from '../listings/listings.repository';
+import { NotificationsWriter } from '../notifications/notifications.writer';
 import { averageStars } from '../reviews/reviews.mapper';
 import { ReviewsRepository } from '../reviews/reviews.repository';
 import { SettingsService } from '../settings/settings.service';
@@ -24,6 +26,8 @@ export class LandlordsService {
 		private readonly settings: SettingsService,
 		private readonly favorites: FavoritesRepository,
 		private readonly reviews: ReviewsRepository,
+		private readonly transactions: TransactionRunner,
+		private readonly notifications: NotificationsWriter,
 	) {}
 
 	/**
@@ -132,6 +136,10 @@ export class LandlordsService {
 	 * Theo dõi một chủ trọ (spec 0005 AC-6, AC-8). Thứ tự kiểm lỗi: admin (xem `assertNotAdmin`), tự theo dõi (so id
 	 * với người gọi, chưa tra DB), rồi chủ trọ hợp lệ, rồi ghi. Chạy lặp an toàn: dòng đã có thì không làm gì. Trả hồ sơ đọc lại sau khi ghi, bằng
 	 * đúng hàm của `GET`, với người gọi là người xem, nên `isFollowing` và `followerCount` phản ánh dòng vừa ghi.
+	 *
+	 * Dòng theo dõi và thông báo `new_follower` cho chủ trọ ghi trong MỘT giao dịch ngắn (spec 0021 AC-2, AC-7): thông báo
+	 * chỉ ghi khi dòng `follows` thật sự mới được chèn, nên bấm lặp không thêm gì; bỏ theo dõi rồi theo dõi lại thì dòng
+	 * `follows` mới nhưng khóa chống trùng theo người theo dõi chặn thông báo thứ hai. Phần đọc lại hồ sơ nằm SAU giao dịch.
 	 */
 	async follow(
 		user: RequestUser,
@@ -142,7 +150,19 @@ export class LandlordsService {
 		if (landlordId === user.userId)
 			throw new AppException(ErrorCode.CANNOT_FOLLOW_SELF);
 		await this.assertActiveLandlord(landlordId);
-		await this.repository.addFollow(user.userId, landlordId);
+		await this.transactions.run(async (tx) => {
+			const inserted = await this.repository.addFollow(
+				user.userId,
+				landlordId,
+				tx,
+			);
+			if (inserted) {
+				await this.notifications.newFollower(tx, {
+					landlordId,
+					followerId: user.userId,
+				});
+			}
+		});
 		return this.getProfile(landlordId, user.userId, now);
 	}
 

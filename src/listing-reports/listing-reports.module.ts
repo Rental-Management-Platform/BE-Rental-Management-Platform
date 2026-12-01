@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ListingsDataModule } from '../listings/listings-data.module';
 import { ModerationModule } from '../moderation/moderation.module';
+import { NotificationsDataModule } from '../notifications/notifications-data.module';
 import { SettingsModule } from '../settings/settings.module';
 import { ListingReportModerationController } from './listing-report-moderation.controller';
 import { ListingReportModerationService } from './listing-report-moderation.service';
@@ -14,7 +15,12 @@ import { ListingReportsService } from './listing-reports.service';
  * riêng (khác `ListingReviewsDataModule`, vì không có chi tiết tin nào đọc số báo cáo).
  */
 @Module({
-	imports: [ListingsDataModule, ModerationModule, SettingsModule],
+	imports: [
+		ListingsDataModule,
+		ModerationModule,
+		NotificationsDataModule,
+		SettingsModule,
+	],
 	controllers: [ListingReportsController, ListingReportModerationController],
 	providers: [
 		ListingReportsRepository,

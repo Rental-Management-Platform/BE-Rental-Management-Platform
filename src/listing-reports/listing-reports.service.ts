@@ -4,8 +4,10 @@ import { ErrorCode } from '../common/errors/error-code';
 import type { RequestUser } from '../common/http/authenticated-request';
 import type { Page } from '../common/pagination/pagination';
 import { skipOf, toPage } from '../common/pagination/pagination';
+import { TransactionRunner } from '../common/persistence/transaction-runner';
 import { ListingsRepository } from '../listings/listings.repository';
 import type { PublicVisibility } from '../listings/listings.repository';
+import { NotificationsWriter } from '../notifications/notifications.writer';
 import { SettingsService } from '../settings/settings.service';
 import type { CreateListingReportDto } from './dto/create-listing-report.dto';
 import type { MyListingReportResponse } from './dto/listing-report.response';
@@ -31,14 +33,20 @@ export class ListingReportsService {
 		private readonly repository: ListingReportsRepository,
 		private readonly listings: ListingsRepository,
 		private readonly settings: SettingsService,
+		private readonly transactions: TransactionRunner,
+		private readonly notifications: NotificationsWriter,
 	) {}
 
 	/**
 	 * Báo cáo một tin đang hiện công khai (spec 0019 AC-1 đến AC-3). Một câu `INSERT ... ON CONFLICT DO NOTHING
-	 * RETURNING`: không trả dòng nào nghĩa là người này đã có báo cáo `open` cho tin, thành 409. Không cần giao dịch: hai
-	 * lần gọi đồng thời cùng cặp chỉ một lần thắng nhờ chỉ mục duy nhất một phần. Nếu tin bị ẩn đúng giữa lúc kiểm và
-	 * lúc ghi thì dòng vẫn được ghi; vô hại vì admin vẫn thấy báo cáo kèm `listing.status` và người báo thấy nó ở
-	 * `GET /me/reports`.
+	 * RETURNING`: không trả dòng nào nghĩa là người này đã có báo cáo `open` cho tin, thành 409. Hai lần gọi đồng thời
+	 * cùng cặp chỉ một lần thắng nhờ chỉ mục duy nhất một phần. Nếu tin bị ẩn đúng giữa lúc kiểm và lúc ghi thì dòng vẫn
+	 * được ghi; vô hại vì admin vẫn thấy báo cáo kèm `listing.status` và người báo thấy nó ở `GET /me/reports`.
+	 *
+	 * Dòng báo cáo và thông báo `listing_reported` cho mọi admin ghi trong MỘT giao dịch ngắn (spec 0021 AC-5, AC-7):
+	 * thông báo chỉ ghi khi dòng thật sự mới được chèn, nên báo trùng (409) không sinh gì; báo lại sau khi admin đã đóng
+	 * báo cáo cũ là dòng mới với `id` mới nên sinh thông báo mới. Người báo và ghi chú không đi vào thông báo. 409 ném
+	 * SAU giao dịch.
 	 */
 	async create(
 		user: RequestUser,
@@ -49,12 +57,23 @@ export class ListingReportsService {
 		this.assertNotAdmin(user);
 		await this.assertPubliclyVisible(listingId, now);
 		await this.assertNotOwnListing(user.userId, listingId);
-		const row = await this.repository.insertIfNoOpen(
-			user.userId,
-			listingId,
-			dto.reason,
-			dto.note ?? null,
-		);
+		const row = await this.transactions.run(async (tx) => {
+			const inserted = await this.repository.insertIfNoOpen(
+				user.userId,
+				listingId,
+				dto.reason,
+				dto.note ?? null,
+				tx,
+			);
+			if (inserted !== null) {
+				await this.notifications.listingReported(tx, {
+					reportId: inserted.id,
+					listingId,
+					reason: dto.reason,
+				});
+			}
+			return inserted;
+		});
 		if (row === null)
 			throw new AppException(ErrorCode.LISTING_REPORT_ALREADY_OPEN);
 		return toMyListingReport(row);
